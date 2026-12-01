@@ -30,11 +30,13 @@
   },
   "scripts": {
     "clean": "rimraf dist",
-    "build": "yarn clean && yarn check && yarn tsdown",
+    "build": "yarn clean && yarn biome:check && yarn tsdown",
     "prepare": "yarn build",
     "test": "vitest run",
+    "test:unit": "vitest run --exclude tests/integration.test.ts",
+    "test:integration": "vitest run tests/integration.test.ts",
     "publish": "npm publish",
-    "check": "biome check --write src",
+    "biome:check": "biome check --write src",
     "lint": "biome lint --fix src"
   },
   "packageManager": "yarn@1.22.22",
