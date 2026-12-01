@@ -22,12 +22,14 @@ describe('PNR Expert SDK Integration Tests', () => {
   });
 
   it('should fetch PNR and return valid response', async () => {
-    const pnrString = `1 EK 98B 07APR 2 FCODXB*SS2 1545 2330 /DCEK /E
-2 EK 318B 08APR 3 DXBNRT*SS2 0240 1735 /DCEK /E
-3 EK 317K 25APR 6 KIXDXB*SS2 2345 0515 26APR 7 /DCEK /E
-4 EK 97K 26APR 7 DXBFCO*SS2 0910 1325 /DCEK /E`;
+    const pnrString = `1 FR 8317 Y 11JUL 6 MXPSTN HK1 1540 1645 /DCFR /E
+2 FR  330 Y 11JUL 6 STNGLA HK1 1935 2110 /DCFR /E
+3 U2  411 Y 19JUL 7 GLASTN HK1 1555 1715 /DCU2 /E
+4 FR 8719 Y 19JUL 7 STNMXP HK1 2015 2310 /DCFR /E`;
 
     const response: PnrResponse = await client.fetchPnr(pnrString);
+
+    console.dir(response.data, { depth: null });
 
     expect(response).toBeDefined();
     expect(typeof response.success).toBe('boolean');
