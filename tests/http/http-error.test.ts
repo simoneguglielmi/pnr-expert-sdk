@@ -32,6 +32,56 @@ describe("toHttpError", () => {
 		},
 	);
 
+	// Captured from the real API (2026-12-01): a wrong token is rejected with
+	// 422 PE398 plus the jsonwebtoken error, not with 401.
+	it.each([
+		["JsonWebTokenError", "jwt malformed"],
+		["JsonWebTokenError", "invalid signature"],
+		["TokenExpiredError", "jwt expired"],
+		["NotBeforeError", "jwt not active"],
+	])(
+		"maps 422 with a %s (%s) to UnauthorizedError keeping the 422 status",
+		(name, message) => {
+			const error = toHttpError(
+				failed(422, {
+					error: "Unprocessable Entry PE398",
+					errorMessage: JSON.stringify({ name, message }),
+				}),
+			);
+
+			expect(error).toBeInstanceOf(UnauthorizedError);
+			expect(error.message).toBe("Unauthorized PE433");
+			expect(error.statusCode).toBe(422);
+		},
+	);
+
+	it("keeps UnprocessableEntryError for a 422 whose errorMessage is not a token error", () => {
+		const error = toHttpError(
+			failed(422, {
+				error: "Unprocessable Entry PE398",
+				errorMessage: "Cannot read segments",
+			}),
+		);
+
+		expect(error).toBeInstanceOf(UnprocessableEntryError);
+	});
+
+	// The edge layer answers 403 with its own body shape (`error` is an object):
+	// not an API auth error, so it stays a generic PnrError.
+	it("maps an edge 403 to a generic PnrError with the status text", () => {
+		const error = toHttpError(
+			failed(
+				403,
+				{ error: { code: "403", message: "Forbidden", id: "fra1::x" } },
+				"Forbidden",
+			),
+		);
+
+		expect(error.constructor).toBe(PnrError);
+		expect(error.message).toBe("Forbidden");
+		expect(error.statusCode).toBe(403);
+	});
+
 	it("returns a generic PnrError with the status for other statuses", () => {
 		const error = toHttpError(failed(500, { error: "Internal Server Error" }));
 

@@ -112,6 +112,23 @@ describe("PnrClient", () => {
 			);
 		});
 
+		it("should return UnauthorizedError as err for the 422 the API sends on a wrong token", async () => {
+			mockFetchJson(
+				{
+					error: "Unprocessable Entry PE398",
+					errorMessage:
+						'{"name":"JsonWebTokenError","message":"invalid signature"}',
+				},
+				{ status: 422 },
+			);
+
+			const client = new PnrClient({ token: "wrong-token" });
+
+			expect((await client.fetchPnr(samplePnr)).err).toBeInstanceOf(
+				UnauthorizedError,
+			);
+		});
+
 		it("should return RequestLimitError as err when quota exceeded", async () => {
 			mockFetchJson({ error: "Request Limit Reached" }, { status: 401 });
 

@@ -1,5 +1,9 @@
 import * as v from "valibot";
-import { API_ERROR_MARKERS, MESSAGES } from "../config.js";
+import {
+	API_ERROR_MARKERS,
+	API_TOKEN_ERROR_NAMES,
+	MESSAGES,
+} from "../config.js";
 import {
 	InvalidJsonError,
 	NoPnrProvidedError,
@@ -9,12 +13,21 @@ import {
 	UnprocessableEntryError,
 } from "../errors.js";
 import { PnrErrorResponseSchema } from "../schemas.js";
+import type { PnrErrorResponse } from "../types.js";
 import type { HttpResponse } from "./transport.js";
 
-/** Reads `error` from a PNR Expert error body, or `undefined` if the body has another shape. */
-function readApiErrorMessage(body: unknown): string | undefined {
+/** Reads a PNR Expert error body, or `undefined` if the body has another shape. */
+function readApiError(body: unknown): PnrErrorResponse | undefined {
 	const result = v.safeParse(PnrErrorResponseSchema, body);
-	return result.success ? result.output.error : undefined;
+	return result.success ? result.output : undefined;
+}
+
+/** True when the error detail is a jsonwebtoken error, i.e. the token is wrong. */
+function isTokenError(detail: string | undefined): boolean {
+	return (
+		detail !== undefined &&
+		API_TOKEN_ERROR_NAMES.some((name) => detail.includes(name))
+	);
 }
 
 /**
@@ -27,7 +40,8 @@ export function toHttpError({
 	statusText,
 	body,
 }: HttpResponse): PnrError {
-	const message = readApiErrorMessage(body);
+	const apiError = readApiError(body);
+	const message = apiError?.error;
 
 	switch (status) {
 		case 400:
@@ -37,6 +51,10 @@ export function toHttpError({
 				? new RequestLimitError(message)
 				: new UnauthorizedError(message);
 		case 422:
+			if (isTokenError(apiError?.errorMessage)) {
+				// The API's PE398 text would hide the auth failure: use the default.
+				return new UnauthorizedError(undefined, status);
+			}
 			return message?.includes(API_ERROR_MARKERS.NO_PNR)
 				? new NoPnrProvidedError(message)
 				: new UnprocessableEntryError(message);

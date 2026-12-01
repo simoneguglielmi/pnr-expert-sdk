@@ -20,11 +20,15 @@ export class PnrError extends Error {
 }
 
 /**
- * Error thrown when the API returns an unauthorized response (401)
+ * Error thrown when the token is missing or wrong. The API answers 401 for a
+ * missing token but 422 for a wrong one: `statusCode` keeps the real status.
  */
 export class UnauthorizedError extends PnrError {
-	constructor(message: string = ERROR_CLASS_MESSAGES.UNAUTHORIZED) {
-		super(message, 401);
+	constructor(
+		message: string = ERROR_CLASS_MESSAGES.UNAUTHORIZED,
+		statusCode = 401,
+	) {
+		super(message, statusCode);
 		this.name = "UnauthorizedError";
 	}
 }

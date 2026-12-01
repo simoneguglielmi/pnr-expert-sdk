@@ -1,6 +1,7 @@
 import "dotenv/config";
 import { beforeAll, describe, expect, it } from "vitest";
 import { PnrClient } from "../src/client.js";
+import { UnauthorizedError } from "../src/errors.js";
 import type { PnrResponse } from "../src/types.js";
 
 describe("PNR Expert SDK Integration Tests", () => {
@@ -37,6 +38,16 @@ describe("PNR Expert SDK Integration Tests", () => {
 		expect(response.remaining).toBeDefined();
 		expect(Array.isArray(response.data.passengers)).toBe(true);
 		expect(Array.isArray(response.data.flights)).toBe(true);
+	}, 60000);
+
+	it("should return UnauthorizedError for a wrong token", async () => {
+		const wrongClient = new PnrClient({ token: "wrong-token" });
+
+		const { err } = await wrongClient.fetchPnr(
+			"1 FR 8317 Y 11JUL 6 MXPSTN HK1 1540 1645 /DCFR /E",
+		);
+
+		expect(err).toBeInstanceOf(UnauthorizedError);
 	}, 60000);
 
 	describe("overnight flights (NH 208 / NH 207, Sabre format)", () => {
