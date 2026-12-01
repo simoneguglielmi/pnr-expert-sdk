@@ -1,6 +1,16 @@
 import type { PnrApiResponse } from '../../src/types.js';
 
-export const mockSuccessResponse: PnrApiResponse = {
+type ApiData = PnrApiResponse['data'];
+
+/** Raw API response with both lists present, as in a real successful response. */
+type ApiFixture = PnrApiResponse & {
+  data: {
+    flights: NonNullable<ApiData['flights']>;
+    passengers: NonNullable<ApiData['passengers']>;
+  };
+};
+
+export const mockSuccessResponse: ApiFixture = {
   success: 'true',
   data: {
     flights: [
@@ -124,7 +134,7 @@ const HND = {
   timezone: 'Asia/Tokyo',
 };
 
-export const nhOvernightResponse: PnrApiResponse = {
+export const nhOvernightResponse: ApiFixture = {
   ...mockSuccessResponse,
   data: {
     passengers: [],

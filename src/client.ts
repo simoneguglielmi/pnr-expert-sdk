@@ -1,5 +1,5 @@
 import { API, MESSAGES } from "./config.js";
-import type { PnrError } from "./errors.js";
+import { NoFlightsError, type PnrError } from "./errors.js";
 import { toHttpError } from "./http/http-error.js";
 import { postJson } from "./http/transport.js";
 import { type Result, tryCatch } from "./result.js";
@@ -48,8 +48,9 @@ export class PnrClient {
 	 * Possible `err` types: `ValidationError` (invalid PNR or API response),
 	 * `UnauthorizedError`, `RequestLimitError`, `InvalidJsonError`,
 	 * `NoPnrProvidedError`, `UnprocessableEntryError`, `TimeoutError`,
-	 * `AbortedError` (`options.signal` aborted), `NetworkError`, or `PnrError`
-	 * for other HTTP statuses.
+	 * `AbortedError` (`options.signal` aborted), `NoFlightsError` (no flight
+	 * recognized in the PNR), `NetworkError`, or `PnrError` for other HTTP
+	 * statuses.
 	 *
 	 * @param pnr - The raw PNR string to parse
 	 * @param options - Per-request options, e.g. an `AbortSignal` to cancel it
@@ -86,10 +87,20 @@ export class PnrClient {
 			signal,
 		});
 		if (!response.ok) throw toHttpError(response);
-		return parseOrThrow(
+		const parsed = parseOrThrow(
 			PnrResponseSchema,
 			response.body,
 			MESSAGES.INVALID_RESPONSE,
 		);
+		return ensureFlights(parsed);
 	}
+}
+
+/**
+ * The API answers 200 with no flights for text it cannot read (e.g. segments
+ * on a single line): report it instead of returning an empty success.
+ */
+function ensureFlights(response: PnrResponse): PnrResponse {
+	if (response.data.flights.length === 0) throw new NoFlightsError();
+	return response;
 }
