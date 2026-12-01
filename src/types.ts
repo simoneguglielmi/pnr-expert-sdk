@@ -52,14 +52,29 @@ export interface PnrClientOptions {
 	timeout?: number;
 }
 
-export type ErrorSummary = {
-	title: string;
-	details: unknown[];
-};
+/** Stable, machine-readable error identifiers returned by `getError`. */
+export type ErrorCode =
+	| "VALIDATION"
+	| "UNAUTHORIZED"
+	| "RATE_LIMIT"
+	| "INVALID_JSON"
+	| "NO_PNR"
+	| "UNPROCESSABLE"
+	| "TIMEOUT"
+	| "NETWORK"
+	| "API_ERROR"
+	| "UNEXPECTED"
+	| "UNKNOWN";
 
-export type ErrorConstructor<T extends Error = Error> = new (
-	...args: unknown[]
-) => T;
-export type ErrorFormatter<T extends Error = Error> = (
-	error: T,
-) => [string, ...unknown[]];
+export type ErrorSummary = {
+	/** Stable identifier, e.g. to map errors to localized texts. */
+	code: ErrorCode;
+	/** Short English title, e.g. "Rate limit reached". */
+	title: string;
+	/** Readable message, never empty. */
+	message: string;
+	/** HTTP status, present only when known. */
+	status?: number;
+	/** Validation issues, present only for `ValidationError`. */
+	issues?: unknown[];
+};

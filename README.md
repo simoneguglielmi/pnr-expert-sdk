@@ -24,7 +24,7 @@ pnpm add pnr-expert-sdk
 ## Quick Start
 
 ```typescript
-import { PnrClient } from 'pnr-expert-sdk';
+import { PnrClient, getErrorMessage } from 'pnr-expert-sdk';
 
 const client = new PnrClient({ token: 'your-api-token' });
 
@@ -32,11 +32,16 @@ const pnr = `RP/LON1A2345/LON1A2345            OM/SU  30MAR25/1430Z   9XZABC
   1.SMITH/JOHNMR   2.BROWN/ANNAMS
   3  BA 282 J 16SEP *LAXLHR SS1  340P 1005A 16SEP  E  BA/9XZABC`;
 
-const result = await client.fetchPnr(pnr);
+// fetchPnr never throws: it returns either { data } or { err }
+const { err, data } = await client.fetchPnr(pnr);
 
-console.log(result.data.flights); // Flight details
-console.log(result.data.passengers); // Passenger information
-console.log(result.remaining); // Remaining API quota
+if (err) {
+  console.error(getErrorMessage(err));
+} else {
+  console.log(data.data.flights); // Flight details
+  console.log(data.data.passengers); // Passenger information
+  console.log(data.remaining); // Remaining API quota
+}
 ```
 
 ## Configuration
@@ -58,7 +63,7 @@ const client = new PnrClient({
 
 ## Response Structure
 
-The `fetchPnr` method returns a `PnrResponse` object with the following structure:
+On success, `fetchPnr` returns `{ data }`, where `data` is a `PnrResponse` with the following structure:
 
 ```typescript
 interface PnrResponse {
@@ -117,10 +122,22 @@ interface Location {
   timezone: string; // IANA timezone (e.g., "America/Los_Angeles")
   type: string;
   multi_terminal: string | null;
-  time: string; // ISO 8601 datetime
+  time: string; // ISO 8601 datetime in the airport's local time, with offset
   terminal: string | null; // Terminal information
 }
+
+interface ArrivalLocation extends Location {
+  dayOffset: number; // As reported by the API — may be wrong, see getArrivalDayOffset
+}
 ```
+
+> **Dates and timezones.** `time` is already expressed in the airport's local
+> time (e.g. `2027-06-04T07:15:00.000+09:00` for Tokyo). Display it as is, or
+> format it with the airport's `timezone`: formatting with `new Date(time)` in
+> the viewer's timezone shifts hours and dates. To decide whether a flight lands
+> on a different day, use [`getArrivalDayOffset`](#getarrivaldayoffsetflight-number)
+> instead of `arrivingAt.dayOffset`, which the API reports as `0` for some
+> overnight Sabre segments.
 
 ### Passenger Object
 
@@ -172,24 +189,62 @@ yarn test tests/integration.test.ts
 - `tests/client.test.ts` - Client functionality and error handling
 - `tests/schemas.test.ts` - Schema validation tests
 - `tests/errors.test.ts` - Error class tests
+- `tests/dates.test.ts` - `getArrivalDayOffset` tests
+- `tests/datetime.test.ts` - Date/time pass-through and timezone pitfalls
+- `tests/result.test.ts` - `tryCatch` and `Result` narrowing tests
 - `tests/integration.test.ts` - Real API integration tests
 
 ## Error Handling
 
-The SDK provides specific error classes for different API errors:
+`fetchPnr` never throws. It returns a `Result`: `{ data }` on success or
+`{ err }` with a typed error class on failure. `err` and `data` are mutually
+exclusive, so after checking `err` TypeScript knows `data` is a `PnrResponse`.
 
 ```typescript
-import { PnrClient, getError } from 'pnr-expert-sdk';
+import { PnrClient, RequestLimitError, getError } from 'pnr-expert-sdk';
 
 const client = new PnrClient({ token: 'your-token' });
 
-try {
-  const result = await client.fetchPnr(pnr);
-  console.log('PNR parsed successfully:', result.data);
-} catch (error) {
-  const { title, details } = getError(error);
-  console.error(title, ...details);
+const { err, data } = await client.fetchPnr(pnr);
+
+if (err instanceof RequestLimitError) {
+  showQuotaBanner();
+} else if (err) {
+  const { code, title, message, status } = getError(err);
+  console.error(`[${code}] ${title}: ${message}`, status);
+} else {
+  console.log('PNR parsed successfully:', data.data);
 }
+```
+
+`getError` returns an `ErrorSummary`:
+
+| Field     | Type        | Description                                                          |
+| --------- | ----------- | -------------------------------------------------------------------- |
+| `code`    | `ErrorCode` | Stable identifier, use it to map errors to localized texts           |
+| `title`   | `string`    | Short English title (e.g. `"Rate limit reached"`)                    |
+| `message` | `string`    | Readable message, never empty (see `getErrorMessage`)                |
+| `status`  | `number?`   | HTTP status, only when known                                         |
+| `issues`  | `unknown[]?`| valibot issues, only for `ValidationError`                           |
+
+Codes: `VALIDATION`, `UNAUTHORIZED`, `RATE_LIMIT`, `INVALID_JSON`, `NO_PNR`,
+`UNPROCESSABLE`, `TIMEOUT`, `NETWORK`, `API_ERROR`, `UNEXPECTED`, `UNKNOWN`.
+
+> Upgrading from 0.1.x? `details` has been removed, see
+> [Migrating from 0.1.x to 0.2.0](#migrating-from-01x-to-020).
+
+For a single, human-readable string (toasts, logs) use `getErrorMessage`. It
+never returns an empty string or `[object Object]`, appends valibot issue
+messages for `ValidationError`, reads `error` from API error bodies and follows
+`cause` when the message is empty:
+
+```typescript
+import { getErrorMessage } from "pnr-expert-sdk";
+
+const { err, data } = await client.fetchPnr(pnr);
+if (err) return toast(getErrorMessage(err)); // e.g. "Invalid PNR request: PNR cannot be empty"
+
+getErrorMessage(unknownValue, "Please try again later"); // custom fallback
 ```
 
 ### Error Classes
@@ -224,19 +279,29 @@ new PnrClient(options: PnrClientOptions)
 
 #### Methods
 
-##### `fetchPnr(pnr: string): Promise<PnrResponse>`
+##### `fetchPnr(pnr: string): Promise<Result<PnrResponse, PnrError>>`
 
-Fetches and parses a PNR string.
+Fetches and parses a PNR string. **Never throws**: returns `{ data }` on success
+or `{ err }` with a typed `PnrError` subclass on failure.
 
 **Parameters:**
 
 - `pnr` - The raw PNR string to parse
 
-**Returns:** `Promise<PnrResponse>` - Parsed PNR data with flights and passengers
+**Returns:** `Promise<Result<PnrResponse, PnrError>>`
 
-**Throws:**
+```typescript
+const { err, data } = await client.fetchPnr(pnr);
 
-- `ValidationError` - If the PNR string is invalid
+if (err instanceof RequestLimitError) return showQuotaBanner();
+if (err) return showError(getErrorMessage(err));
+
+render(data.data.flights); // data: PnrResponse
+```
+
+**Possible `err` types:**
+
+- `ValidationError` - If the PNR string or the API response is invalid
 - `UnauthorizedError` - If the token is invalid or missing
 - `RequestLimitError` - If the API quota has been exceeded
 - `InvalidJsonError` - If the request body is malformed
@@ -244,6 +309,130 @@ Fetches and parses a PNR string.
 - `UnprocessableEntryError` - If the PNR cannot be processed
 - `TimeoutError` - If the request times out
 - `NetworkError` - If a network error occurs
+- `PnrError` - For any other HTTP error status
+
+### `tryCatch(input): Promise<Result<T, E>>`
+
+Wraps a promise, or a function returning a value or a promise, into a
+`Result`. Non-`Error` throws are wrapped in an `Error` with the original value
+as `cause`.
+
+```typescript
+import { tryCatch } from "pnr-expert-sdk";
+
+const { err, data } = await tryCatch(() => getArrivalDayOffset(flight));
+```
+
+```typescript
+type Result<T, E = Error> =
+  | { data: T; err?: never }
+  | { err: E; data?: never };
+```
+
+### `getArrivalDayOffset(flight): number`
+
+Returns the number of calendar days between departure and arrival, each read in
+the local time of its own airport. It does not depend on the host timezone.
+
+```typescript
+import { getArrivalDayOffset } from "pnr-expert-sdk";
+
+for (const flight of result.data.flights) {
+  const offset = getArrivalDayOffset(flight); // 1 = next day, -1 = previous day
+  const showArrivalDate = offset !== 0;
+}
+```
+
+**Throws:** `TypeError` - If a `time` value is not an ISO 8601 datetime
+
+## Migrating from 0.1.x to 0.2.0
+
+### Breaking changes
+
+#### 1. `fetchPnr` returns a `Result` and no longer throws
+
+`fetchPnr` now returns `{ data }` or `{ err }` instead of resolving with the
+response and rejecting on errors. Code using `try/catch` or `.catch()` will
+compile with errors (the response is now under `data`) and must be updated.
+
+```typescript
+// Before (0.1.x)
+try {
+  const result = await client.fetchPnr(pnr);
+  render(result.data.flights);
+} catch (error) {
+  if (error instanceof RequestLimitError) return showQuotaBanner();
+  showError(getError(error).title);
+}
+
+// After (0.2.0)
+const { err, data } = await client.fetchPnr(pnr);
+if (err instanceof RequestLimitError) return showQuotaBanner();
+if (err) return showError(getErrorMessage(err));
+render(data.data.flights);
+```
+
+| 0.1.x                                      | 0.2.0                                                  |
+| ------------------------------------------ | ------------------------------------------------------ |
+| `const result = await client.fetchPnr(p)`  | `const { err, data: result } = await client.fetchPnr(p)` |
+| `catch (error) { ... }`                    | `if (err) { ... }`                                     |
+| `.catch((e) => ...)`                       | `const { err } = await client.fetchPnr(p)`             |
+| error classes and `instanceof` checks      | unchanged, now applied to `err`                        |
+
+If you need the old throwing behavior in one place, rethrow explicitly:
+`const { err, data } = await client.fetchPnr(pnr); if (err) throw err;`.
+
+> The `PnrClient` constructor still throws when `token` is missing: that is a
+> configuration error, not a request outcome.
+
+#### 2. `getError(...).details` has been removed
+
+The positional `details` array is replaced by named fields.
+
+```typescript
+// Before (0.1.x)
+const { title, details } = getError(error);
+const message = details[0];
+const { status } = details.at(-1) as { status?: number };
+console.error(title, ...details);
+
+// After (0.2.0)
+const { code, title, message, status, issues } = getError(error);
+console.error(`[${code}] ${title}: ${message}`, status);
+```
+
+| 0.1.x                                  | 0.2.0     | Notes                                                                                          |
+| -------------------------------------- | --------- | ---------------------------------------------------------------------------------------------- |
+| `details[0]`                           | `message` | Never empty. For `ValidationError` it also lists the issue messages. Use `error.message` for the raw text |
+| `details[1]` (`ValidationError` only)  | `issues`  | Present only for `ValidationError`                                                             |
+| last element `{ status }`              | `status`  | Absent when unknown, instead of `{ status: undefined }`                                        |
+| comparing `title` strings              | `code`    | Stable `ErrorCode`, e.g. to map errors to localized texts                                      |
+
+#### 3. `ErrorConstructor` and `ErrorFormatter` types have been removed
+
+They were exported but never used by the SDK. If your code imports them,
+declare them locally:
+
+```typescript
+type ErrorConstructor<T extends Error = Error> = new (...args: unknown[]) => T;
+type ErrorFormatter<T extends Error = Error> = (error: T) => [string, ...unknown[]];
+```
+
+#### 4. `time` must be an ISO 8601 timestamp
+
+`departingFrom.time` and `arrivingAt.time` are now validated as ISO 8601
+timestamps. A response with a different format makes `fetchPnr` return a
+`ValidationError` as `err` (code `VALIDATION`) instead of unchecked data.
+
+### Recommended changes (non-breaking)
+
+- **Arrival date**: replace `flight.arrivingAt.dayOffset > 0` with
+  `getArrivalDayOffset(flight) !== 0`. The API can report `dayOffset: 0` for
+  overnight flights.
+- **Displaying times**: show `time` as is, or format it with the airport's
+  `timezone`. Do not format `new Date(time)` in the viewer's timezone.
+- **Error messages**: use `getErrorMessage(err)` for a readable string and
+  `getError(err).code` to map errors to localized texts.
 
 ## Requirements
 

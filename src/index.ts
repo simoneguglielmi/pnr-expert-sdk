@@ -1,8 +1,11 @@
 // Client
 export { PnrClient } from "./client.js";
+// Date helpers
+export { type FlightTimes, getArrivalDayOffset } from "./dates.js";
 // Errors
 export {
 	getError,
+	getErrorMessage,
 	InvalidJsonError,
 	NetworkError,
 	NoPnrProvidedError,
@@ -13,14 +16,20 @@ export {
 	UnprocessableEntryError,
 	ValidationError,
 } from "./errors.js";
+// Result helpers
+export {
+	type Failure,
+	type Result,
+	type Success,
+	tryCatch,
+} from "./result.js";
 // Types
 export type {
 	AircraftType,
 	Airport,
 	ArrivalLocation,
 	Distance,
-	ErrorConstructor,
-	ErrorFormatter,
+	ErrorCode,
 	ErrorSummary,
 	Flight,
 	FlightDuration,
