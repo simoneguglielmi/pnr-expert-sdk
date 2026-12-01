@@ -215,7 +215,6 @@ export function getError(error: unknown): ErrorSummary {
 	const { code, title } = classify(error);
 	const status = error instanceof PnrError ? error.statusCode : undefined;
 	const issues = error instanceof ValidationError ? error.issues : undefined;
-	const rawMessage = error instanceof Error ? error.message : String(error);
 
 	return {
 		code,
@@ -223,6 +222,5 @@ export function getError(error: unknown): ErrorSummary {
 		message: getErrorMessage(error),
 		...(status !== undefined && { status }),
 		...(issues && { issues }),
-		details: [rawMessage, ...(issues ? [issues] : []), { status }],
 	};
 }

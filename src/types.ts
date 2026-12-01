@@ -77,18 +77,4 @@ export type ErrorSummary = {
 	status?: number;
 	/** Validation issues, present only for `ValidationError`. */
 	issues?: unknown[];
-	/**
-	 * Positional legacy shape: `[message, ...issues, { status }]`.
-	 * @deprecated Use `message`, `status` and `issues` instead.
-	 */
-	details: unknown[];
 };
-
-/** @deprecated Not used by the SDK; will be removed in a future version. */
-export type ErrorConstructor<T extends Error = Error> = new (
-	...args: unknown[]
-) => T;
-/** @deprecated Not used by the SDK; will be removed in a future version. */
-export type ErrorFormatter<T extends Error = Error> = (
-	error: T,
-) => [string, ...unknown[]];

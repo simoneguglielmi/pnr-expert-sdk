@@ -216,10 +216,12 @@ try {
 | `message` | `string`    | Readable message, never empty (see `getErrorMessage`)                |
 | `status`  | `number?`   | HTTP status, only when known                                         |
 | `issues`  | `unknown[]?`| valibot issues, only for `ValidationError`                           |
-| `details` | `unknown[]` | **Deprecated** positional shape `[message, ...issues, { status }]`   |
 
 Codes: `VALIDATION`, `UNAUTHORIZED`, `RATE_LIMIT`, `INVALID_JSON`, `NO_PNR`,
 `UNPROCESSABLE`, `TIMEOUT`, `NETWORK`, `API_ERROR`, `UNEXPECTED`, `UNKNOWN`.
+
+> Upgrading from 0.1.x? `details` has been removed, see
+> [Migrating from 0.1.x to 0.2.0](#migrating-from-01x-to-020).
 
 For a single, human-readable string (toasts, logs) use `getErrorMessage`. It
 never returns an empty string or `[object Object]`, appends valibot issue
@@ -336,6 +338,59 @@ for (const flight of result.data.flights) {
 ```
 
 **Throws:** `TypeError` - If a `time` value is not an ISO 8601 datetime
+
+## Migrating from 0.1.x to 0.2.0
+
+### Breaking changes
+
+#### 1. `getError(...).details` has been removed
+
+The positional `details` array is replaced by named fields.
+
+```typescript
+// Before (0.1.x)
+const { title, details } = getError(error);
+const message = details[0];
+const { status } = details.at(-1) as { status?: number };
+console.error(title, ...details);
+
+// After (0.2.0)
+const { code, title, message, status, issues } = getError(error);
+console.error(`[${code}] ${title}: ${message}`, status);
+```
+
+| 0.1.x                                  | 0.2.0     | Notes                                                                                          |
+| -------------------------------------- | --------- | ---------------------------------------------------------------------------------------------- |
+| `details[0]`                           | `message` | Never empty. For `ValidationError` it also lists the issue messages. Use `error.message` for the raw text |
+| `details[1]` (`ValidationError` only)  | `issues`  | Present only for `ValidationError`                                                             |
+| last element `{ status }`              | `status`  | Absent when unknown, instead of `{ status: undefined }`                                        |
+| comparing `title` strings              | `code`    | Stable `ErrorCode`, e.g. to map errors to localized texts                                      |
+
+#### 2. `ErrorConstructor` and `ErrorFormatter` types have been removed
+
+They were exported but never used by the SDK. If your code imports them,
+declare them locally:
+
+```typescript
+type ErrorConstructor<T extends Error = Error> = new (...args: unknown[]) => T;
+type ErrorFormatter<T extends Error = Error> = (error: T) => [string, ...unknown[]];
+```
+
+#### 3. `time` must be an ISO 8601 timestamp
+
+`departingFrom.time` and `arrivingAt.time` are now validated as ISO 8601
+timestamps. A response with a different format makes `fetchPnr` throw a
+`ValidationError` (code `VALIDATION`) instead of returning unchecked data.
+
+### Recommended changes (non-breaking)
+
+- **Arrival date**: replace `flight.arrivingAt.dayOffset > 0` with
+  `getArrivalDayOffset(flight) !== 0`. The API can report `dayOffset: 0` for
+  overnight flights.
+- **Displaying times**: show `time` as is, or format it with the airport's
+  `timezone`. Do not format `new Date(time)` in the viewer's timezone.
+- **Error handling without try/catch**: use `client.safeFetchPnr(pnr)` and
+  `getErrorMessage(err)`.
 
 ## Requirements
 

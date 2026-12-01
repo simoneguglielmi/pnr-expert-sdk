@@ -177,57 +177,6 @@ describe('Errors', () => {
     });
   });
 
-  describe('getError (legacy title/details shape)', () => {
-    it('should include status for PnrError subclasses', () => {
-      const error = new UnauthorizedError();
-      expect(getError(error)).toMatchObject({
-        title: 'Authentication failed',
-        details: ['Unauthorized PE433', { status: 401 }],
-      });
-    });
-
-    it('should include issues for validation errors', () => {
-      const issues = [{ path: 'pnr', message: 'Required' }];
-      const error = new ValidationError('Validation failed', issues);
-      expect(getError(error)).toMatchObject({
-        title: 'Validation error',
-        details: ['Validation failed', issues, { status: undefined }],
-      });
-    });
-
-    it('should preserve status for API errors', () => {
-      const error = new PnrError('Bad gateway', 502);
-      expect(getError(error)).toMatchObject({
-        title: 'API error',
-        details: ['Bad gateway', { status: 502 }],
-      });
-    });
-
-    it('should normalize unexpected errors', () => {
-      const error = new Error('Boom');
-      expect(getError(error)).toMatchObject({
-        title: 'Unexpected error',
-        details: ['Boom', { status: undefined }],
-      });
-    });
-
-    it('should normalize abort errors as timeouts', () => {
-      const error = new Error('Aborted');
-      error.name = 'AbortError';
-      expect(getError(error)).toMatchObject({
-        title: 'Request timed out',
-        details: ['Aborted', { status: undefined }],
-      });
-    });
-
-    it('should normalize unknown values', () => {
-      expect(getError('nope')).toMatchObject({
-        title: 'Unknown error',
-        details: ['nope', { status: undefined }],
-      });
-    });
-  });
-
   describe('getError (typed summary)', () => {
     it.each([
       [new ValidationError('Invalid PNR request', []), 'VALIDATION', 'Validation error', undefined],
@@ -251,6 +200,10 @@ describe('Errors', () => {
 
       expect('status' in summary).toBe(false);
       expect('issues' in summary).toBe(false);
+    });
+
+    it('no longer returns the removed positional details field', () => {
+      expect('details' in getError(new UnauthorizedError())).toBe(false);
     });
 
     it('exposes issues and an issue-aware message for validation errors', () => {

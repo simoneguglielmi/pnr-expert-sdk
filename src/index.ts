@@ -30,8 +30,6 @@ export type {
 	ArrivalLocation,
 	Distance,
 	ErrorCode,
-	ErrorConstructor,
-	ErrorFormatter,
 	ErrorSummary,
 	Flight,
 	FlightDuration,
