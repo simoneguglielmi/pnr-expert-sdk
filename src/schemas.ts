@@ -1,4 +1,5 @@
 import * as v from "valibot";
+import { API_SUCCESS_VALUES } from "./config.js";
 
 // Request Schema
 export const PnrRequestSchema = v.object({
@@ -128,9 +129,17 @@ export const PassengerSchema = v.object({
 	seatNumbers: v.array(SeatSchema),
 });
 
+// API `success` string ("true", " Authorized "…) normalized to a boolean
+export const SuccessFlagSchema = v.pipe(
+	v.string(),
+	v.trim(),
+	v.toLowerCase(),
+	v.transform((value) => API_SUCCESS_VALUES.has(value)),
+);
+
 // Success Response Schema
 export const PnrResponseSchema = v.object({
-	success: v.string(),
+	success: SuccessFlagSchema,
 	data: v.object({
 		flights: v.array(FlightSchema),
 		passengers: v.array(PassengerSchema),

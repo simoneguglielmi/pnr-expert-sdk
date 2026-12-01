@@ -1,6 +1,7 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import { PnrClient } from "../src/client.js";
 import { getArrivalDayOffset } from "../src/dates.js";
+import { mockFetchJson } from "./mocks/http.js";
 import { nhOvernightPnr, nhOvernightResponse } from "./mocks/pnr.js";
 
 /**
@@ -15,10 +16,7 @@ const TIMEZONES = ["UTC", "Europe/Rome", "Asia/Tokyo", "America/Los_Angeles"];
 const originalTz = process.env.TZ;
 
 function mockApi() {
-	vi.spyOn(globalThis, "fetch").mockResolvedValue({
-		ok: true,
-		json: () => Promise.resolve(structuredClone(nhOvernightResponse)),
-	} as Response);
+	mockFetchJson(nhOvernightResponse);
 }
 
 async function fetchNhFlights() {
@@ -69,9 +67,7 @@ describe("date/time handling", () => {
 
 			const flights = await fetchNhFlights();
 
-			expect(flights.map((f) => f.arrivingAt.dayOffset)).toEqual([
-				0, 0,
-			]);
+			expect(flights.map((f) => f.arrivingAt.dayOffset)).toEqual([0, 0]);
 		});
 
 		it("exposes enough data to show the expected Data/Orari columns", async () => {

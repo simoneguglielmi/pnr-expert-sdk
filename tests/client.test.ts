@@ -10,6 +10,7 @@ import {
 	UnprocessableEntryError,
 	ValidationError,
 } from "../src/errors.js";
+import { mockFetchJson } from "./mocks/http.js";
 import { mockSuccessResponse, samplePnr } from "./mocks/pnr.js";
 
 describe("PnrClient", () => {
@@ -42,10 +43,7 @@ describe("PnrClient", () => {
 
 	describe("fetchPnr", () => {
 		it("should successfully fetch and parse PNR", async () => {
-			vi.spyOn(globalThis, "fetch").mockResolvedValue({
-				ok: true,
-				json: () => Promise.resolve(mockSuccessResponse),
-			} as Response);
+			mockFetchJson(mockSuccessResponse);
 
 			const client = new PnrClient({ token: "test-token" });
 			const { err, data: result } = await client.fetchPnr(samplePnr);
@@ -60,10 +58,7 @@ describe("PnrClient", () => {
 		});
 
 		it("should send correct headers", async () => {
-			const mockFetch = vi.spyOn(globalThis, "fetch").mockResolvedValue({
-				ok: true,
-				json: () => Promise.resolve(mockSuccessResponse),
-			} as Response);
+			const mockFetch = mockFetchJson(mockSuccessResponse);
 
 			const client = new PnrClient({ token: "my-secret-token" });
 			await client.fetchPnr(samplePnr);
@@ -73,20 +68,17 @@ describe("PnrClient", () => {
 				expect.objectContaining({
 					method: "POST",
 					body: JSON.stringify({ pnr: samplePnr }),
+					headers: {
+						Authorization: "Bearer my-secret-token",
+						"Content-Type": "application/json",
+					},
+					signal: expect.any(AbortSignal),
 				}),
 			);
-
-			const callArgs = mockFetch.mock.lastCall;
-			const headers = callArgs?.[1]?.headers as Headers;
-			expect(headers.get("Content-Type")).toBe("application/json");
-			expect(headers.get("Authorization")).toBe("Bearer my-secret-token");
 		});
 
 		it("should use custom baseUrl", async () => {
-			const mockFetch = vi.spyOn(globalThis, "fetch").mockResolvedValue({
-				ok: true,
-				json: () => Promise.resolve(mockSuccessResponse),
-			} as Response);
+			const mockFetch = mockFetchJson(mockSuccessResponse);
 
 			const client = new PnrClient({
 				token: "test-token",
@@ -108,11 +100,7 @@ describe("PnrClient", () => {
 		});
 
 		it("should return UnauthorizedError as err for 401 response", async () => {
-			vi.spyOn(globalThis, "fetch").mockResolvedValue({
-				ok: false,
-				status: 401,
-				json: () => Promise.resolve({ error: "Unauthorized PE433" }),
-			} as Response);
+			mockFetchJson({ error: "Unauthorized PE433" }, { status: 401 });
 
 			const client = new PnrClient({ token: "invalid-token" });
 
@@ -120,11 +108,7 @@ describe("PnrClient", () => {
 		});
 
 		it("should return RequestLimitError as err when quota exceeded", async () => {
-			vi.spyOn(globalThis, "fetch").mockResolvedValue({
-				ok: false,
-				status: 401,
-				json: () => Promise.resolve({ error: "Request Limit Reached" }),
-			} as Response);
+			mockFetchJson({ error: "Request Limit Reached" }, { status: 401 });
 
 			const client = new PnrClient({ token: "test-token" });
 
@@ -132,15 +116,10 @@ describe("PnrClient", () => {
 		});
 
 		it("should return InvalidJsonError as err for 400 response", async () => {
-			vi.spyOn(globalThis, "fetch").mockResolvedValue({
-				ok: false,
-				status: 400,
-				json: () =>
-					Promise.resolve({
+			mockFetchJson({
 						error:
 							"Invalid JSON in request body. Make sure your PNR is inside quotes and uses \\n for newlines.",
-					}),
-			} as Response);
+					}, { status: 400 });
 
 			const client = new PnrClient({ token: "test-token" });
 
@@ -148,11 +127,7 @@ describe("PnrClient", () => {
 		});
 
 		it("should return NoPnrProvidedError as err for 422 with no PNR message", async () => {
-			vi.spyOn(globalThis, "fetch").mockResolvedValue({
-				ok: false,
-				status: 422,
-				json: () => Promise.resolve({ error: "No PNR Provided" }),
-			} as Response);
+			mockFetchJson({ error: "No PNR Provided" }, { status: 422 });
 
 			const client = new PnrClient({ token: "test-token" });
 
@@ -160,11 +135,7 @@ describe("PnrClient", () => {
 		});
 
 		it("should return UnprocessableEntryError as err for 422 response", async () => {
-			vi.spyOn(globalThis, "fetch").mockResolvedValue({
-				ok: false,
-				status: 422,
-				json: () => Promise.resolve({ error: "Unprocessable Entry PE398" }),
-			} as Response);
+			mockFetchJson({ error: "Unprocessable Entry PE398" }, { status: 422 });
 
 			const client = new PnrClient({ token: "test-token" });
 
@@ -195,10 +166,7 @@ describe("PnrClient", () => {
 		});
 
 		it("should return ValidationError as err for invalid API response format", async () => {
-			vi.spyOn(globalThis, "fetch").mockResolvedValue({
-				ok: true,
-				json: () => Promise.resolve({ invalid: "response" }),
-			} as Response);
+			mockFetchJson({ invalid: "response" });
 
 			const client = new PnrClient({ token: "test-token" });
 
@@ -207,11 +175,7 @@ describe("PnrClient", () => {
 		});
 
 		it("should handle unknown error status codes", async () => {
-			vi.spyOn(globalThis, "fetch").mockResolvedValue({
-				ok: false,
-				status: 500,
-				json: () => Promise.resolve({ error: "Internal Server Error" }),
-			} as Response);
+			mockFetchJson({ error: "Internal Server Error" }, { status: 500 });
 
 			const client = new PnrClient({ token: "test-token" });
 
@@ -221,12 +185,48 @@ describe("PnrClient", () => {
 		});
 	});
 
+	describe("fetchPnr edge cases", () => {
+		it("normalizes the API success string to a boolean", async () => {
+			mockFetchJson({ ...mockSuccessResponse, success: "Authorized" });
+
+			const client = new PnrClient({ token: "test-token" });
+			const { data } = await client.fetchPnr(samplePnr);
+
+			expect(data?.success).toBe(true);
+		});
+
+		it("keeps the HTTP status when the error body is not JSON", async () => {
+			vi.spyOn(globalThis, "fetch").mockImplementation(
+				async () =>
+					new Response("<html>Bad Gateway</html>", {
+						status: 502,
+						statusText: "Bad Gateway",
+					}),
+			);
+
+			const client = new PnrClient({ token: "test-token" });
+			const { err } = await client.fetchPnr(samplePnr);
+
+			expect(err).not.toBeInstanceOf(NetworkError);
+			expect(err?.statusCode).toBe(502);
+			expect(err?.message).toBe("Bad Gateway");
+		});
+
+		it("returns ValidationError when a 2xx body is not JSON", async () => {
+			vi.spyOn(globalThis, "fetch").mockImplementation(
+				async () => new Response("OK"),
+			);
+
+			const client = new PnrClient({ token: "test-token" });
+			const { err } = await client.fetchPnr(samplePnr);
+
+			expect(err).toBeInstanceOf(ValidationError);
+		});
+	});
+
 	describe("fetchPnr Result contract", () => {
 		it("returns { data } on success", async () => {
-			vi.spyOn(globalThis, "fetch").mockResolvedValue({
-				ok: true,
-				json: () => Promise.resolve(mockSuccessResponse),
-			} as Response);
+			mockFetchJson(mockSuccessResponse);
 
 			const client = new PnrClient({ token: "test-token" });
 			const { err, data } = await client.fetchPnr(samplePnr);
@@ -236,11 +236,7 @@ describe("PnrClient", () => {
 		});
 
 		it("returns { err } with the typed SDK error and never rejects", async () => {
-			vi.spyOn(globalThis, "fetch").mockResolvedValue({
-				ok: false,
-				status: 401,
-				json: () => Promise.resolve({ error: "Unauthorized PE433" }),
-			} as Response);
+			mockFetchJson({ error: "Unauthorized PE433" }, { status: 401 });
 
 			const client = new PnrClient({ token: "invalid-token" });
 			const { err, data } = await client.fetchPnr(samplePnr);

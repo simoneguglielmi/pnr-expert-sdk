@@ -15,6 +15,7 @@ import {
 	PnrResponseSchema,
 	SeatSchema,
 	StatusSchema,
+	SuccessFlagSchema,
 	TransitTimeSchema,
 } from "../src/schemas.js";
 
@@ -383,11 +384,36 @@ describe("Schemas", () => {
 			expect(result.success).toBe(true);
 		});
 
+		it("should normalize success to a boolean", () => {
+			const output = v.parse(PnrResponseSchema, validResponse);
+			expect(output.success).toBe(true);
+		});
+
 		it("should reject missing fields", () => {
 			const result = v.safeParse(PnrResponseSchema, {
 				success: "true",
 			});
 			expect(result.success).toBe(false);
+		});
+	});
+
+	describe("SuccessFlagSchema", () => {
+		it.each(["true", "TRUE", "Authorized", " authorized "])(
+			"should parse %j as true",
+			(value) => {
+				expect(v.parse(SuccessFlagSchema, value)).toBe(true);
+			},
+		);
+
+		it.each(["false", "Unauthorized", "", "yes"])(
+			"should parse %j as false",
+			(value) => {
+				expect(v.parse(SuccessFlagSchema, value)).toBe(false);
+			},
+		);
+
+		it("should reject non-string values", () => {
+			expect(v.safeParse(SuccessFlagSchema, true).success).toBe(false);
 		});
 	});
 
