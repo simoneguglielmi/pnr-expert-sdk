@@ -14,8 +14,11 @@ const SPACE_CHAR = /[\t\u00a0\u1680\u2000-\u200a\u202f\u205f\u3000]/g;
  * Whitespace before a flight segment that does not start its line.
  *
  * A segment start is: an optional segment number (1-2 digits) followed by a
- * dot or a space, a 2-character airline code with at least one letter, a
- * flight number (1-4 digits), a booking class letter and a `DDMMM` date.
+ * dot or a space, a 2-character airline code with at least one letter, up to
+ * 3 padding spaces, a flight number (1-4 digits, optional operational suffix
+ * letter), a booking class letter and a `DDMMM` date. A numbered `ARNK`
+ * (arrival unknown) line also starts a segment; a bare `ARNK` in free text
+ * does not.
  *
  * - The lookbehinds skip the whitespace right after a segment number, so a
  *   segment is never split from its own number.
@@ -24,7 +27,7 @@ const SPACE_CHAR = /[\t\u00a0\u1680\u2000-\u200a\u202f\u205f\u3000]/g;
  *   Amadeus segment lines) from looking like a new segment.
  */
 const INLINE_SEGMENT_START =
-	/(?<=\S)(?<!(?:^|\s)\d{1,2}\.?)\s+(?=(?:\d{1,2}(?:\.\s*|\s+))?(?:[A-Z]{2}|[A-Z]\d|\d[A-Z])\s?\d{1,4}\s?[A-Z]\s+\d{2}[A-Z]{3}\b)/g;
+	/(?<=\S)(?<!(?:^|\s)\d{1,2}\.?)\s+(?=(?:\d{1,2}(?:\.\s*|\s+))?(?:[A-Z]{2}|[A-Z]\d|\d[A-Z]) {0,3}\d{1,4}[A-Z]?\s?[A-Z]\s+\d{2}[A-Z]{3}\b|\d{1,2}(?:\.\s*|\s+)ARNK\b)/g;
 
 /** Puts every flight segment of the line on its own line. */
 function splitSegments(line: string): string[] {
