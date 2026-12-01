@@ -9,6 +9,7 @@ A TypeScript SDK for the [PNR Expert API](https://www.pnrexpert.com/guides/pnr/c
 - **Runtime validation** - Request and response validation using valibot schemas
 - **Type-safe errors** - Specific error classes for each API error type
 - **Configurable timeout** - Built-in request timeout (via `AbortSignal.timeout`), covering both the request and the response body
+- **Forgiving input** - Pasted PNRs are cleaned up before sending (`normalizePnr`): one segment per line, real line breaks, plain spaces
 - **Cancellable requests** - Pass an `AbortSignal` to `fetchPnr`; a cancelled request returns an `AbortedError`, never a timeout
 - **ESM ready** - Modern ES modules
 
@@ -338,6 +339,8 @@ or `{ err }` with a typed `PnrError` subclass on failure.
 - `pnr` - The raw PNR string to parse
 - `options.signal` - Optional `AbortSignal` to cancel the request (see
   [Cancelling requests](#cancelling-requests))
+- `options.normalize` - Clean up the PNR with [`normalizePnr`](#normalizepnrinput-string)
+  before sending it (default `true`); `false` sends it exactly as given
 
 **Returns:** `Promise<Result<PnrResponse, PnrError>>`
 
@@ -393,6 +396,34 @@ async function convert(pnr: string) {
 
 > Cancelling stops waiting for the response, it does not undo the request: if
 > it already reached the API, it may still count against your quota.
+
+### `normalizePnr(input: string): string`
+
+Cleans up a PNR pasted by a user so that the API can read it. `fetchPnr`
+applies it by default, so call it yourself only to preview what will be sent.
+
+The API needs **each flight segment on its own line**: segments pasted on a
+single line, or line breaks sent as literal `\n` text, are read as "no
+flights" (`NoFlightsError`). `normalizePnr`:
+
+- turns literal `\n` / `\r\n` sequences (double-escaped input) into line breaks
+- turns `\r\n` and `\r` line endings into `\n`
+- replaces no-break and other Unicode spaces with plain spaces, and removes
+  zero-width characters
+- moves segments pasted on one line, or inside other text, to their own line
+- removes blank lines and trailing spaces, keeping indentation and letter case
+
+A well-formed PNR is returned unchanged, and the function is idempotent.
+
+```typescript
+import { normalizePnr } from "pnr-expert-sdk";
+
+const preview = normalizePnr(textarea.value); // what fetchPnr will send
+```
+
+> Without segment numbers, a segment's trailing day-of-week digit cannot be
+> told apart from the next segment's number, so it moves to the next line. The
+> API still reads every flight.
 
 ### `tryCatch(input): Promise<Result<T, E>>`
 
