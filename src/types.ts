@@ -18,10 +18,10 @@ import type {
 } from "./schemas.js";
 
 export type PnrRequest = v.InferOutput<typeof PnrRequestSchema>;
-export type PnrApiResponse = v.InferOutput<typeof PnrResponseSchema>;
-export type PnrResponse = Omit<PnrApiResponse, "success"> & {
-	success: boolean;
-};
+/** Raw API response, before parsing (e.g. `success` is a string). */
+export type PnrApiResponse = v.InferInput<typeof PnrResponseSchema>;
+/** Parsed response returned by `fetchPnr` (e.g. `success` is a boolean). */
+export type PnrResponse = v.InferOutput<typeof PnrResponseSchema>;
 export type PnrErrorResponse = v.InferOutput<typeof PnrErrorResponseSchema>;
 
 export type Airport = v.InferOutput<typeof AirportSchema>;
