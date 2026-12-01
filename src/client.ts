@@ -10,6 +10,7 @@ import {
 	UnprocessableEntryError,
 	ValidationError,
 } from "./errors.js";
+import { type Result, tryCatch } from "./result.js";
 import {
 	PnrErrorResponseSchema,
 	PnrRequestSchema,
@@ -114,6 +115,23 @@ export class PnrClient {
 
 			throw new NetworkError("Unknown error occurred");
 		}
+	}
+
+	/**
+	 * Same as {@link PnrClient.fetchPnr}, but never throws: returns
+	 * `{ data }` on success or `{ err }` with the typed SDK error on failure.
+	 *
+	 * @example
+	 * ```ts
+	 * const { err, data } = await client.safeFetchPnr(pnr);
+	 * if (err instanceof RequestLimitError) return showQuotaBanner();
+	 * if (err) return showError(err.message);
+	 * render(data.data.flights);
+	 * ```
+	 */
+	safeFetchPnr(pnr: string): Promise<Result<PnrResponse, PnrError>> {
+		// fetchPnr converts every failure into a PnrError subclass.
+		return tryCatch<PnrResponse, PnrError>(() => this.fetchPnr(pnr));
 	}
 
 	private handleErrorResponse(status: number, data: unknown): never {
