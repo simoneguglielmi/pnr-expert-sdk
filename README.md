@@ -117,10 +117,22 @@ interface Location {
   timezone: string; // IANA timezone (e.g., "America/Los_Angeles")
   type: string;
   multi_terminal: string | null;
-  time: string; // ISO 8601 datetime
+  time: string; // ISO 8601 datetime in the airport's local time, with offset
   terminal: string | null; // Terminal information
 }
+
+interface ArrivalLocation extends Location {
+  dayOffset: number; // As reported by the API — may be wrong, see getArrivalDayOffset
+}
 ```
+
+> **Dates and timezones.** `time` is already expressed in the airport's local
+> time (e.g. `2027-06-04T07:15:00.000+09:00` for Tokyo). Display it as is, or
+> format it with the airport's `timezone`: formatting with `new Date(time)` in
+> the viewer's timezone shifts hours and dates. To decide whether a flight lands
+> on a different day, use [`getArrivalDayOffset`](#getarrivaldayoffsetflight-number)
+> instead of `arrivingAt.dayOffset`, which the API reports as `0` for some
+> overnight Sabre segments.
 
 ### Passenger Object
 
@@ -172,6 +184,9 @@ yarn test tests/integration.test.ts
 - `tests/client.test.ts` - Client functionality and error handling
 - `tests/schemas.test.ts` - Schema validation tests
 - `tests/errors.test.ts` - Error class tests
+- `tests/dates.test.ts` - `getArrivalDayOffset` tests
+- `tests/datetime.test.ts` - Date/time pass-through and timezone pitfalls
+- `tests/result.test.ts` - `tryCatch` and `Result` narrowing tests
 - `tests/integration.test.ts` - Real API integration tests
 
 ## Error Handling
@@ -244,6 +259,55 @@ Fetches and parses a PNR string.
 - `UnprocessableEntryError` - If the PNR cannot be processed
 - `TimeoutError` - If the request times out
 - `NetworkError` - If a network error occurs
+
+##### `safeFetchPnr(pnr: string): Promise<Result<PnrResponse, PnrError>>`
+
+Same as `fetchPnr`, but never throws. Returns `{ data }` on success or `{ err }`
+with the typed SDK error on failure. `err` and `data` are mutually exclusive, so
+checking `err` narrows `data`.
+
+```typescript
+const { err, data } = await client.safeFetchPnr(pnr);
+
+if (err instanceof RequestLimitError) return showQuotaBanner();
+if (err) return showError(err.message);
+
+render(data.data.flights); // data: PnrResponse
+```
+
+### `tryCatch(input): Promise<Result<T, E>>`
+
+Wraps a promise, or a function returning a value or a promise, into a
+`Result`. Non-`Error` throws are wrapped in an `Error` with the original value
+as `cause`.
+
+```typescript
+import { tryCatch } from "pnr-expert-sdk";
+
+const { err, data } = await tryCatch(() => getArrivalDayOffset(flight));
+```
+
+```typescript
+type Result<T, E = Error> =
+  | { data: T; err?: never }
+  | { err: E; data?: never };
+```
+
+### `getArrivalDayOffset(flight): number`
+
+Returns the number of calendar days between departure and arrival, each read in
+the local time of its own airport. It does not depend on the host timezone.
+
+```typescript
+import { getArrivalDayOffset } from "pnr-expert-sdk";
+
+for (const flight of result.data.flights) {
+  const offset = getArrivalDayOffset(flight); // 1 = next day, -1 = previous day
+  const showArrivalDate = offset !== 0;
+}
+```
+
+**Throws:** `TypeError` - If a `time` value is not an ISO 8601 datetime
 
 ## Requirements
 
