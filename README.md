@@ -8,7 +8,7 @@ A TypeScript SDK for the [PNR Expert API](https://www.pnrexpert.com/guides/pnr/c
 - **Fully typed** - Complete TypeScript support with inferred types
 - **Runtime validation** - Request and response validation using valibot schemas
 - **Type-safe errors** - Specific error classes for each API error type
-- **Configurable timeout** - Built-in request timeout support
+- **Configurable timeout** - Built-in request timeout (via `AbortSignal.timeout`), covering both the request and the response body
 - **ESM ready** - Modern ES modules
 
 ## Installation
@@ -156,6 +156,29 @@ interface Seat {
 }
 ```
 
+## Requirements
+
+Node.js 18+ or a modern browser: the SDK relies on the global `fetch` and on
+`AbortSignal.timeout`.
+
+## Project Structure
+
+```text
+src/
+├── index.ts            # Public exports
+├── client.ts           # PnrClient: validate → send → map errors → validate response
+├── config.ts           # SDK-wide constants (API defaults, error markers, messages)
+├── http/
+│   ├── transport.ts    # postJson: JSON POST with timeout; only TimeoutError / NetworkError
+│   └── http-error.ts   # toHttpError: non-2xx response → typed PnrError subclass
+├── validation.ts       # parseOrThrow: valibot parse → ValidationError
+├── schemas.ts          # valibot schemas (API `success` normalized to boolean)
+├── types.ts            # Types inferred from the schemas
+├── errors.ts           # Error classes, getErrorMessage, getError
+├── result.ts           # Result type and tryCatch
+└── dates.ts            # getArrivalDayOffset
+```
+
 ## Testing
 
 ### Running Tests
@@ -187,6 +210,9 @@ yarn test tests/integration.test.ts
 ### Test Files
 
 - `tests/client.test.ts` - Client functionality and error handling
+- `tests/http/transport.test.ts` - `postJson`: request shape, body parsing, timeout and network errors
+- `tests/http/http-error.test.ts` - HTTP status → error class mapping
+- `tests/validation.test.ts` - `parseOrThrow` tests
 - `tests/schemas.test.ts` - Schema validation tests
 - `tests/errors.test.ts` - Error class tests
 - `tests/dates.test.ts` - `getArrivalDayOffset` tests
@@ -260,6 +286,11 @@ getErrorMessage(unknownValue, "Please try again later"); // custom fallback
 | `TimeoutError`            | -           | Request exceeded timeout           |
 | `NetworkError`            | -           | Network connectivity issue         |
 | `PnrError`                | any         | Base class for all SDK errors      |
+
+Non-JSON error bodies (e.g. an HTML 502 page from a proxy) keep their HTTP
+status: they become a `PnrError` with `statusCode` set and the status text as
+message, not a `NetworkError`. A non-JSON body on a 2xx response is reported
+as a `ValidationError`.
 
 ## API Reference
 

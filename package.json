@@ -9,6 +9,9 @@
     "typescript"
   ],
   "license": "MIT",
+  "engines": {
+    "node": ">=18"
+  },
   "type": "module",
   "main": "dist/index.mjs",
   "module": "dist/index.mjs",
