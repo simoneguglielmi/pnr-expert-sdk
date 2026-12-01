@@ -59,6 +59,12 @@ export interface FetchPnrOptions {
 	 * `AbortedError` as `err`. The client `timeout` still applies.
 	 */
 	signal?: AbortSignal;
+	/**
+	 * Cleans up the PNR with `normalizePnr` before sending it (default `true`):
+	 * one segment per line, real line breaks, plain spaces. Set it to `false`
+	 * to send the PNR exactly as given.
+	 */
+	normalize?: boolean;
 }
 
 /** Stable, machine-readable error identifiers returned by `getError`. */
