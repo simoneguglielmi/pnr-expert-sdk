@@ -104,3 +104,45 @@ export const mockSuccessResponse: PnrApiResponse = {
 export const samplePnr = `RP/LON1A2345/LON1A2345            OM/SU  30MAR25/1430Z   9XZABC
   1.SMITH/JOHNMR   2.BROWN/ANNAMS
   3  BA 282 J 16SEP *LAXLHR SS1  340P 1005A 16SEP  E  BA/9XZABC`;
+
+/**
+ * Real API payload shape for the Sabre PNR below (captured 2026-12-01).
+ * Both flights land the next calendar day, yet the API returns dayOffset: 0.
+ */
+export const nhOvernightPnr = `1 NH 208Q 03JUN 4 MXPHND SS1 1120 0715 04JUN 5 /DCNH /E
+2 NH 207Q 14JUN 1 HNDMXP SS1 2245 0710 15JUN 2 /DCNH /E`;
+
+const baseFlight = mockSuccessResponse.data.flights[0];
+const MXP = {
+  ...baseFlight.departingFrom,
+  airportCode: 'MXP',
+  timezone: 'Europe/Rome',
+};
+const HND = {
+  ...baseFlight.departingFrom,
+  airportCode: 'HND',
+  timezone: 'Asia/Tokyo',
+};
+
+export const nhOvernightResponse: PnrApiResponse = {
+  ...mockSuccessResponse,
+  data: {
+    passengers: [],
+    flights: [
+      {
+        ...baseFlight,
+        flightNumber: '208',
+        iataCode: 'NH',
+        departingFrom: { ...MXP, time: '2027-06-03T11:20:00.000+02:00' },
+        arrivingAt: { ...HND, time: '2027-06-04T07:15:00.000+09:00', dayOffset: 0 },
+      },
+      {
+        ...baseFlight,
+        flightNumber: '207',
+        iataCode: 'NH',
+        departingFrom: { ...HND, time: '2027-06-14T22:45:00.000+09:00' },
+        arrivingAt: { ...MXP, time: '2027-06-15T07:10:00.000+02:00', dayOffset: 0 },
+      },
+    ],
+  },
+};
