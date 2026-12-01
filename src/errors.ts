@@ -1,4 +1,4 @@
-import type { ErrorSummary } from "./types.js";
+import type { ErrorCode, ErrorSummary } from "./types.js";
 
 /**
  * Base error class for PNR Expert SDK errors
@@ -98,121 +98,6 @@ export class NetworkError extends PnrError {
 	}
 }
 
-const formatWithStatus = (
-	title: string,
-	message: string,
-	statusCode?: number,
-	extraDetails: unknown[] = [],
-): [string, ...unknown[]] => [
-	title,
-	message,
-	...extraDetails,
-	{ status: statusCode },
-];
-
-export function getError(error: unknown): ErrorSummary {
-	if (error instanceof ValidationError) {
-		const [title, ...details] = formatWithStatus(
-			"Validation error",
-			error.message,
-			error.statusCode,
-			[error.issues],
-		);
-		return { title, details };
-	}
-
-	if (error instanceof UnauthorizedError) {
-		const [title, ...details] = formatWithStatus(
-			"Authentication failed",
-			error.message,
-			error.statusCode,
-		);
-		return { title, details };
-	}
-
-	if (error instanceof RequestLimitError) {
-		const [title, ...details] = formatWithStatus(
-			"Rate limit reached",
-			error.message,
-			error.statusCode,
-		);
-		return { title, details };
-	}
-
-	if (error instanceof InvalidJsonError) {
-		const [title, ...details] = formatWithStatus(
-			"Invalid JSON",
-			error.message,
-			error.statusCode,
-		);
-		return { title, details };
-	}
-
-	if (error instanceof NoPnrProvidedError) {
-		const [title, ...details] = formatWithStatus(
-			"No PNR provided",
-			error.message,
-			error.statusCode,
-		);
-		return { title, details };
-	}
-
-	if (error instanceof UnprocessableEntryError) {
-		const [title, ...details] = formatWithStatus(
-			"Cannot process PNR",
-			error.message,
-			error.statusCode,
-		);
-		return { title, details };
-	}
-
-	if (error instanceof TimeoutError) {
-		const [title, ...details] = formatWithStatus(
-			"Request timed out",
-			error.message,
-			error.statusCode,
-		);
-		return { title, details };
-	}
-
-	if (error instanceof NetworkError) {
-		const [title, ...details] = formatWithStatus(
-			"Network error",
-			error.message,
-			error.statusCode,
-		);
-		return { title, details };
-	}
-
-	if (error instanceof PnrError) {
-		const [title, ...details] = formatWithStatus(
-			"API error",
-			error.message,
-			error.statusCode,
-		);
-		return { title, details };
-	}
-
-	if (error instanceof Error) {
-		if (error.name === "AbortError") {
-			const [title, ...details] = formatWithStatus(
-				"Request timed out",
-				error.message,
-			);
-			return { title, details };
-		}
-		return {
-			title: "Unexpected error",
-			details: [error.message, { status: undefined }],
-		};
-	}
-
-	return {
-		title: "Unknown error",
-		details: [String(error), { status: undefined }],
-	};
-}
-
 const DEFAULT_ERROR_MESSAGE = "Unexpected error";
 const MAX_CAUSE_DEPTH = 5;
 
@@ -271,4 +156,73 @@ export function getErrorMessage(
 	return error instanceof ValidationError
 		? withIssues(message, error.issues)
 		: message;
+}
+
+type ErrorClass = abstract new (...args: never[]) => Error;
+type ErrorRule = readonly [ErrorClass, ErrorCode, string];
+
+/** Ordered from the most specific class to the `PnrError` base class. */
+const SDK_ERROR_RULES: readonly ErrorRule[] = [
+	[ValidationError, "VALIDATION", "Validation error"],
+	[UnauthorizedError, "UNAUTHORIZED", "Authentication failed"],
+	[RequestLimitError, "RATE_LIMIT", "Rate limit reached"],
+	[InvalidJsonError, "INVALID_JSON", "Invalid JSON"],
+	[NoPnrProvidedError, "NO_PNR", "No PNR provided"],
+	[UnprocessableEntryError, "UNPROCESSABLE", "Cannot process PNR"],
+	[TimeoutError, "TIMEOUT", "Request timed out"],
+	[NetworkError, "NETWORK", "Network error"],
+	[PnrError, "API_ERROR", "API error"],
+];
+
+/** Native error names raised by aborted or timed-out fetch requests. */
+const NATIVE_TIMEOUT_NAMES = new Set(["AbortError", "TimeoutError"]);
+
+function classify(error: unknown): Pick<ErrorSummary, "code" | "title"> {
+	const rule = SDK_ERROR_RULES.find(
+		([ErrorClass]) => error instanceof ErrorClass,
+	);
+	if (rule) {
+		const [, code, title] = rule;
+		return { code, title };
+	}
+	if (!(error instanceof Error)) {
+		return { code: "UNKNOWN", title: "Unknown error" };
+	}
+	return NATIVE_TIMEOUT_NAMES.has(error.name)
+		? { code: "TIMEOUT", title: "Request timed out" }
+		: { code: "UNEXPECTED", title: "Unexpected error" };
+}
+
+/**
+ * Summarizes any thrown value for display or logging.
+ *
+ * - `code`: stable, machine-readable identifier (map it to localized texts)
+ * - `title`: short English title
+ * - `message`: readable message, see {@link getErrorMessage}
+ * - `status`: HTTP status, only when known
+ * - `issues`: valibot issues, only for `ValidationError`
+ *
+ * @example
+ * ```ts
+ * const { err } = await client.safeFetchPnr(pnr);
+ * if (err) {
+ *   const { code, message } = getError(err);
+ *   showDialog(t(`errors.${code}`), message);
+ * }
+ * ```
+ */
+export function getError(error: unknown): ErrorSummary {
+	const { code, title } = classify(error);
+	const status = error instanceof PnrError ? error.statusCode : undefined;
+	const issues = error instanceof ValidationError ? error.issues : undefined;
+	const rawMessage = error instanceof Error ? error.message : String(error);
+
+	return {
+		code,
+		title,
+		message: getErrorMessage(error),
+		...(status !== undefined && { status }),
+		...(issues && { issues }),
+		details: [rawMessage, ...(issues ? [issues] : []), { status }],
+	};
 }

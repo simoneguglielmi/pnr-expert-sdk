@@ -202,10 +202,24 @@ try {
   const result = await client.fetchPnr(pnr);
   console.log('PNR parsed successfully:', result.data);
 } catch (error) {
-  const { title, details } = getError(error);
-  console.error(title, ...details);
+  const { code, title, message, status } = getError(error);
+  console.error(`[${code}] ${title}: ${message}`, status);
 }
 ```
+
+`getError` returns an `ErrorSummary`:
+
+| Field     | Type        | Description                                                          |
+| --------- | ----------- | -------------------------------------------------------------------- |
+| `code`    | `ErrorCode` | Stable identifier, use it to map errors to localized texts           |
+| `title`   | `string`    | Short English title (e.g. `"Rate limit reached"`)                    |
+| `message` | `string`    | Readable message, never empty (see `getErrorMessage`)                |
+| `status`  | `number?`   | HTTP status, only when known                                         |
+| `issues`  | `unknown[]?`| valibot issues, only for `ValidationError`                           |
+| `details` | `unknown[]` | **Deprecated** positional shape `[message, ...issues, { status }]`   |
+
+Codes: `VALIDATION`, `UNAUTHORIZED`, `RATE_LIMIT`, `INVALID_JSON`, `NO_PNR`,
+`UNPROCESSABLE`, `TIMEOUT`, `NETWORK`, `API_ERROR`, `UNEXPECTED`, `UNKNOWN`.
 
 For a single, human-readable string (toasts, logs) use `getErrorMessage`. It
 never returns an empty string or `[object Object]`, appends valibot issue

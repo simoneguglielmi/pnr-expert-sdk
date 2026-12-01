@@ -29,6 +29,7 @@ export type {
 	Airport,
 	ArrivalLocation,
 	Distance,
+	ErrorCode,
 	ErrorConstructor,
 	ErrorFormatter,
 	ErrorSummary,

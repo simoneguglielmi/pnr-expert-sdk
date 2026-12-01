@@ -52,14 +52,43 @@ export interface PnrClientOptions {
 	timeout?: number;
 }
 
+/** Stable, machine-readable error identifiers returned by `getError`. */
+export type ErrorCode =
+	| "VALIDATION"
+	| "UNAUTHORIZED"
+	| "RATE_LIMIT"
+	| "INVALID_JSON"
+	| "NO_PNR"
+	| "UNPROCESSABLE"
+	| "TIMEOUT"
+	| "NETWORK"
+	| "API_ERROR"
+	| "UNEXPECTED"
+	| "UNKNOWN";
+
 export type ErrorSummary = {
+	/** Stable identifier, e.g. to map errors to localized texts. */
+	code: ErrorCode;
+	/** Short English title, e.g. "Rate limit reached". */
 	title: string;
+	/** Readable message, never empty. */
+	message: string;
+	/** HTTP status, present only when known. */
+	status?: number;
+	/** Validation issues, present only for `ValidationError`. */
+	issues?: unknown[];
+	/**
+	 * Positional legacy shape: `[message, ...issues, { status }]`.
+	 * @deprecated Use `message`, `status` and `issues` instead.
+	 */
 	details: unknown[];
 };
 
+/** @deprecated Not used by the SDK; will be removed in a future version. */
 export type ErrorConstructor<T extends Error = Error> = new (
 	...args: unknown[]
 ) => T;
+/** @deprecated Not used by the SDK; will be removed in a future version. */
 export type ErrorFormatter<T extends Error = Error> = (
 	error: T,
 ) => [string, ...unknown[]];

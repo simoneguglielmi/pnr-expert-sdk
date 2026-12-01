@@ -177,10 +177,10 @@ describe('Errors', () => {
     });
   });
 
-  describe('getError', () => {
+  describe('getError (legacy title/details shape)', () => {
     it('should include status for PnrError subclasses', () => {
       const error = new UnauthorizedError();
-      expect(getError(error)).toEqual({
+      expect(getError(error)).toMatchObject({
         title: 'Authentication failed',
         details: ['Unauthorized PE433', { status: 401 }],
       });
@@ -189,7 +189,7 @@ describe('Errors', () => {
     it('should include issues for validation errors', () => {
       const issues = [{ path: 'pnr', message: 'Required' }];
       const error = new ValidationError('Validation failed', issues);
-      expect(getError(error)).toEqual({
+      expect(getError(error)).toMatchObject({
         title: 'Validation error',
         details: ['Validation failed', issues, { status: undefined }],
       });
@@ -197,7 +197,7 @@ describe('Errors', () => {
 
     it('should preserve status for API errors', () => {
       const error = new PnrError('Bad gateway', 502);
-      expect(getError(error)).toEqual({
+      expect(getError(error)).toMatchObject({
         title: 'API error',
         details: ['Bad gateway', { status: 502 }],
       });
@@ -205,7 +205,7 @@ describe('Errors', () => {
 
     it('should normalize unexpected errors', () => {
       const error = new Error('Boom');
-      expect(getError(error)).toEqual({
+      expect(getError(error)).toMatchObject({
         title: 'Unexpected error',
         details: ['Boom', { status: undefined }],
       });
@@ -214,16 +214,75 @@ describe('Errors', () => {
     it('should normalize abort errors as timeouts', () => {
       const error = new Error('Aborted');
       error.name = 'AbortError';
-      expect(getError(error)).toEqual({
+      expect(getError(error)).toMatchObject({
         title: 'Request timed out',
         details: ['Aborted', { status: undefined }],
       });
     });
 
     it('should normalize unknown values', () => {
-      expect(getError('nope')).toEqual({
+      expect(getError('nope')).toMatchObject({
         title: 'Unknown error',
         details: ['nope', { status: undefined }],
+      });
+    });
+  });
+
+  describe('getError (typed summary)', () => {
+    it.each([
+      [new ValidationError('Invalid PNR request', []), 'VALIDATION', 'Validation error', undefined],
+      [new UnauthorizedError(), 'UNAUTHORIZED', 'Authentication failed', 401],
+      [new RequestLimitError(), 'RATE_LIMIT', 'Rate limit reached', 401],
+      [new InvalidJsonError(), 'INVALID_JSON', 'Invalid JSON', 400],
+      [new NoPnrProvidedError(), 'NO_PNR', 'No PNR provided', 422],
+      [new UnprocessableEntryError(), 'UNPROCESSABLE', 'Cannot process PNR', 422],
+      [new TimeoutError(), 'TIMEOUT', 'Request timed out', undefined],
+      [new NetworkError('offline'), 'NETWORK', 'Network error', undefined],
+      [new PnrError('Bad gateway', 502), 'API_ERROR', 'API error', 502],
+    ] as const)('maps %o to code %s', (error, code, title, status) => {
+      const summary = getError(error);
+
+      expect(summary).toMatchObject({ code, title, message: getErrorMessage(error) });
+      expect(summary.status).toBe(status);
+    });
+
+    it('omits status and issues when not applicable', () => {
+      const summary = getError(new TimeoutError());
+
+      expect('status' in summary).toBe(false);
+      expect('issues' in summary).toBe(false);
+    });
+
+    it('exposes issues and an issue-aware message for validation errors', () => {
+      const issues = [{ message: 'PNR cannot be empty' }];
+      const summary = getError(new ValidationError('Invalid PNR request', issues));
+
+      expect(summary.issues).toBe(issues);
+      expect(summary.message).toBe('Invalid PNR request: PNR cannot be empty');
+    });
+
+    it.each(['AbortError', 'TimeoutError'])('maps native %s to TIMEOUT', (name) => {
+      const error = new Error('aborted');
+      error.name = name;
+
+      expect(getError(error)).toMatchObject({ code: 'TIMEOUT', title: 'Request timed out' });
+    });
+
+    it('maps other errors to UNEXPECTED', () => {
+      expect(getError(new Error('Boom'))).toMatchObject({
+        code: 'UNEXPECTED',
+        title: 'Unexpected error',
+        message: 'Boom',
+      });
+    });
+
+    it('never returns [object Object] as message for unknown values', () => {
+      const summary = getError({ error: 'Request Limit Reached' });
+
+      expect(summary).toMatchObject({
+        code: 'UNKNOWN',
+        title: 'Unknown error',
+        message: 'Request Limit Reached',
       });
     });
   });
