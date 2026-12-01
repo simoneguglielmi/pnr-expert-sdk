@@ -212,3 +212,63 @@ export function getError(error: unknown): ErrorSummary {
 		details: [String(error), { status: undefined }],
 	};
 }
+
+const DEFAULT_ERROR_MESSAGE = "Unexpected error";
+const MAX_CAUSE_DEPTH = 5;
+
+/** Returns the trimmed string, or `undefined` when it is not a non-empty string. */
+function nonEmpty(value: unknown): string | undefined {
+	if (typeof value !== "string") return undefined;
+	return value.trim() || undefined;
+}
+
+/**
+ * Reads a message from a thrown value: a string, an object with `message`
+ * (Error, valibot issue) or with `error` (PNR Expert API error body). When the
+ * message is empty, follows `cause` up to {@link MAX_CAUSE_DEPTH} levels.
+ */
+function readMessage(value: unknown, depth = 0): string | undefined {
+	if (typeof value === "string") return nonEmpty(value);
+	if (typeof value !== "object" || value === null || depth > MAX_CAUSE_DEPTH) {
+		return undefined;
+	}
+
+	const { message, error, cause } = value as Record<string, unknown>;
+	return (
+		nonEmpty(message) ??
+		nonEmpty(error) ??
+		(cause === value ? undefined : readMessage(cause, depth + 1))
+	);
+}
+
+/** Appends the messages of the validation issues, e.g. `Invalid PNR request: PNR cannot be empty`. */
+function withIssues(message: string, issues: readonly unknown[]): string {
+	const details = issues
+		.map((issue) => readMessage(issue))
+		.filter((detail): detail is string => detail !== undefined);
+	return details.length > 0 ? `${message}: ${details.join("; ")}` : message;
+}
+
+/**
+ * Returns a non-empty, human-readable message for any thrown value, ready to
+ * show in the UI or to log. Never returns `[object Object]` or an empty string.
+ *
+ * - `ValidationError`: the message followed by the valibot issue messages
+ * - `Error` / plain objects: `message`, or `error` for API error bodies
+ * - Empty messages fall back to the error `cause`, then to `fallback`
+ *
+ * @example
+ * ```ts
+ * const { err } = await client.safeFetchPnr(pnr);
+ * if (err) toast(getErrorMessage(err));
+ * ```
+ */
+export function getErrorMessage(
+	error: unknown,
+	fallback: string = DEFAULT_ERROR_MESSAGE,
+): string {
+	const message = readMessage(error) ?? fallback;
+	return error instanceof ValidationError
+		? withIssues(message, error.issues)
+		: message;
+}

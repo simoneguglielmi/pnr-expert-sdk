@@ -207,6 +207,20 @@ try {
 }
 ```
 
+For a single, human-readable string (toasts, logs) use `getErrorMessage`. It
+never returns an empty string or `[object Object]`, appends valibot issue
+messages for `ValidationError`, reads `error` from API error bodies and follows
+`cause` when the message is empty:
+
+```typescript
+import { getErrorMessage } from "pnr-expert-sdk";
+
+const { err, data } = await client.safeFetchPnr(pnr);
+if (err) return toast(getErrorMessage(err)); // e.g. "Invalid PNR request: PNR cannot be empty"
+
+getErrorMessage(unknownValue, "Please try again later"); // custom fallback
+```
+
 ### Error Classes
 
 | Error Class               | HTTP Status | Description                        |

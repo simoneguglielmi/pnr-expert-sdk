@@ -1,3 +1,5 @@
+import { getErrorMessage } from "./errors.js";
+
 /** Successful outcome: `data` is set and `err` can never be present. */
 export type Success<T> = { readonly data: T; readonly err?: never };
 
@@ -21,7 +23,7 @@ export type Result<T, E = Error> = Success<T> | Failure<E>;
 function toError(value: unknown): Error {
 	return value instanceof Error
 		? value
-		: new Error(String(value), { cause: value });
+		: new Error(getErrorMessage(value), { cause: value });
 }
 
 /**

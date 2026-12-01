@@ -41,6 +41,13 @@ describe("tryCatch", () => {
 		expect(result.err?.cause).toBe("plain string");
 	});
 
+	it("uses a readable message for thrown plain objects", async () => {
+		const result = await tryCatch(Promise.reject({ error: "Request Limit Reached" }));
+
+		expect(result.err?.message).toBe("Request Limit Reached");
+		expect(result.err?.cause).toEqual({ error: "Request Limit Reached" });
+	});
+
 	it("narrows data and err as mutually exclusive", async () => {
 		const { err, data } = await tryCatch(Promise.resolve(42));
 

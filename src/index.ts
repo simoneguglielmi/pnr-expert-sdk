@@ -5,6 +5,7 @@ export { type FlightTimes, getArrivalDayOffset } from "./dates.js";
 // Errors
 export {
 	getError,
+	getErrorMessage,
 	InvalidJsonError,
 	NetworkError,
 	NoPnrProvidedError,

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   getError,
+  getErrorMessage,
   InvalidJsonError,
   NetworkError,
   NoPnrProvidedError,
@@ -224,6 +225,61 @@ describe('Errors', () => {
         title: 'Unknown error',
         details: ['nope', { status: undefined }],
       });
+    });
+  });
+
+  describe('getErrorMessage', () => {
+    it('returns the message of SDK and native errors', () => {
+      expect(getErrorMessage(new UnauthorizedError())).toBe('Unauthorized PE433');
+      expect(getErrorMessage(new TypeError('Boom'))).toBe('Boom');
+    });
+
+    it('appends valibot issue messages for validation errors', () => {
+      const error = new ValidationError('Invalid PNR request', [
+        { message: 'PNR cannot be empty' },
+        { message: 'Airport code must be 3 characters' },
+      ]);
+      expect(getErrorMessage(error)).toBe(
+        'Invalid PNR request: PNR cannot be empty; Airport code must be 3 characters',
+      );
+    });
+
+    it('ignores validation issues without a message', () => {
+      const error = new ValidationError('Invalid PNR request', [{}, null]);
+      expect(getErrorMessage(error)).toBe('Invalid PNR request');
+    });
+
+    it('returns thrown strings, trimmed', () => {
+      expect(getErrorMessage('  nope  ')).toBe('nope');
+    });
+
+    it('reads message or error from plain objects (API error shape)', () => {
+      expect(getErrorMessage({ message: 'From object' })).toBe('From object');
+      expect(getErrorMessage({ error: 'Request Limit Reached' })).toBe(
+        'Request Limit Reached',
+      );
+    });
+
+    it('falls back to the cause when the message is empty', () => {
+      const error = new Error('', { cause: new Error('Root cause') });
+      expect(getErrorMessage(error)).toBe('Root cause');
+    });
+
+    it('stops on circular causes', () => {
+      const error = new Error('');
+      Object.assign(error, { cause: error });
+      expect(getErrorMessage(error)).toBe('Unexpected error');
+    });
+
+    it.each([null, undefined, 42, {}, '   ', new Error('')])(
+      'returns the default fallback for %o',
+      (value) => {
+        expect(getErrorMessage(value)).toBe('Unexpected error');
+      },
+    );
+
+    it('uses a custom fallback', () => {
+      expect(getErrorMessage(null, 'Riprova più tardi')).toBe('Riprova più tardi');
     });
   });
 });
