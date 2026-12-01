@@ -14,3 +14,18 @@ export function mockFetchJson(body: unknown, init: ResponseInit = {}) {
 		.spyOn(globalThis, "fetch")
 		.mockImplementation(async () => jsonResponse(body, init));
 }
+
+/**
+ * Mocks `fetch` to never resolve and to reject with `signal.reason` once the
+ * request signal aborts, like the native `fetch` (immediately if it already is).
+ */
+export function mockFetchPending() {
+	return vi.spyOn(globalThis, "fetch").mockImplementation(
+		(_url, init) =>
+			new Promise((_resolve, reject) => {
+				const signal = init?.signal;
+				if (signal?.aborted) return reject(signal.reason);
+				signal?.addEventListener("abort", () => reject(signal.reason));
+			}),
+	);
+}

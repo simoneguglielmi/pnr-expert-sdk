@@ -1,5 +1,6 @@
 import { MESSAGES } from "../config.js";
 import {
+	AbortedError,
 	getErrorMessage,
 	isNativeTimeout,
 	NetworkError,
@@ -20,30 +21,42 @@ export type PostJsonOptions = {
 	readonly headers?: Readonly<Record<string, string>>;
 	/** Timeout in milliseconds, covering both the request and the body download. */
 	readonly timeout: number;
+	/** Caller signal: aborting it cancels the request and the body download. */
+	readonly signal?: AbortSignal;
 };
 
 /**
  * Sends `payload` as JSON with a POST request and reads the JSON response.
  * Any HTTP status resolves: mapping statuses to errors is up to the caller.
- * Rejects only with a {@link TimeoutError} or a {@link NetworkError}.
+ * Rejects only with a {@link TimeoutError}, an {@link AbortedError} (caller
+ * `signal` aborted) or a {@link NetworkError}.
  */
 export async function postJson(
 	url: string,
 	payload: unknown,
-	{ headers, timeout }: PostJsonOptions,
+	{ headers, timeout, signal }: PostJsonOptions,
 ): Promise<HttpResponse> {
+	const requestSignal = withTimeout(timeout, signal);
 	try {
 		const response = await fetch(url, {
 			method: "POST",
 			headers: { ...headers, "Content-Type": "application/json" },
 			body: JSON.stringify(payload),
-			signal: AbortSignal.timeout(timeout),
+			signal: requestSignal,
 		});
 		const { ok, status, statusText } = response;
 		return { ok, status, statusText, body: await readJsonBody(response) };
 	} catch (error) {
-		throw toTransportError(error);
+		throw isCallerAbort(requestSignal, signal)
+			? new AbortedError()
+			: toTransportError(error);
 	}
+}
+
+/** A signal that aborts when the timeout elapses or the caller signal aborts, whichever comes first. */
+function withTimeout(timeout: number, signal?: AbortSignal): AbortSignal {
+	const timeoutSignal = AbortSignal.timeout(timeout);
+	return signal ? AbortSignal.any([timeoutSignal, signal]) : timeoutSignal;
 }
 
 /**
@@ -59,6 +72,23 @@ async function readJsonBody(response: Response): Promise<unknown> {
 	} catch {
 		return undefined;
 	}
+}
+
+/**
+ * True when the request was cancelled by the caller signal rather than by the
+ * timeout. `AbortSignal.any` keeps the reason of the first signal that fired,
+ * so a caller abort landing just after the timeout is still a timeout. Checked
+ * on the signal, not on the error: `fetch` rejects with the abort reason, which
+ * can be any value (e.g. `controller.abort("navigated away")`).
+ */
+function isCallerAbort(
+	requestSignal: AbortSignal,
+	callerSignal?: AbortSignal,
+): boolean {
+	return (
+		callerSignal?.aborted === true &&
+		requestSignal.reason === callerSignal.reason
+	);
 }
 
 function toTransportError(error: unknown): PnrError {

@@ -52,6 +52,15 @@ export interface PnrClientOptions {
 	timeout?: number;
 }
 
+/** Per-request options of `fetchPnr`. */
+export interface FetchPnrOptions {
+	/**
+	 * Cancels the request when aborted: `fetchPnr` then returns an
+	 * `AbortedError` as `err`. The client `timeout` still applies.
+	 */
+	signal?: AbortSignal;
+}
+
 /** Stable, machine-readable error identifiers returned by `getError`. */
 export type ErrorCode =
 	| "VALIDATION"
@@ -61,6 +70,7 @@ export type ErrorCode =
 	| "NO_PNR"
 	| "UNPROCESSABLE"
 	| "TIMEOUT"
+	| "ABORTED"
 	| "NETWORK"
 	| "API_ERROR"
 	| "UNEXPECTED"

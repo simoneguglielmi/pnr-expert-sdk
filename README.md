@@ -9,6 +9,7 @@ A TypeScript SDK for the [PNR Expert API](https://www.pnrexpert.com/guides/pnr/c
 - **Runtime validation** - Request and response validation using valibot schemas
 - **Type-safe errors** - Specific error classes for each API error type
 - **Configurable timeout** - Built-in request timeout (via `AbortSignal.timeout`), covering both the request and the response body
+- **Cancellable requests** - Pass an `AbortSignal` to `fetchPnr`; a cancelled request returns an `AbortedError`, never a timeout
 - **ESM ready** - Modern ES modules
 
 ## Installation
@@ -158,8 +159,10 @@ interface Seat {
 
 ## Requirements
 
-Node.js 18+ or a modern browser: the SDK relies on the global `fetch` and on
-`AbortSignal.timeout`.
+- Node.js >= 18.17, or a modern browser (Chrome 116+, Firefox 124+, Safari
+  17.4+): the SDK relies on the global `fetch`, `AbortSignal.timeout` and
+  `AbortSignal.any`
+- TypeScript >= 5.0 (recommended)
 
 ## Project Structure
 
@@ -169,7 +172,7 @@ src/
 ├── client.ts           # PnrClient: validate → send → map errors → validate response
 ├── config.ts           # SDK-wide constants (API defaults, error markers, messages)
 ├── http/
-│   ├── transport.ts    # postJson: JSON POST with timeout; only TimeoutError / NetworkError
+│   ├── transport.ts    # postJson: JSON POST with timeout and caller signal; only TimeoutError / AbortedError / NetworkError
 │   └── http-error.ts   # toHttpError: non-2xx response → typed PnrError subclass
 ├── validation.ts       # parseOrThrow: valibot parse → ValidationError
 ├── schemas.ts          # valibot schemas (API `success` normalized to boolean)
@@ -254,7 +257,8 @@ if (err instanceof RequestLimitError) {
 | `issues`  | `unknown[]?`| valibot issues, only for `ValidationError`                           |
 
 Codes: `VALIDATION`, `UNAUTHORIZED`, `RATE_LIMIT`, `INVALID_JSON`, `NO_PNR`,
-`UNPROCESSABLE`, `TIMEOUT`, `NETWORK`, `API_ERROR`, `UNEXPECTED`, `UNKNOWN`.
+`UNPROCESSABLE`, `TIMEOUT`, `ABORTED`, `NETWORK`, `API_ERROR`, `UNEXPECTED`,
+`UNKNOWN`.
 
 > Upgrading from 0.1.x? `details` has been removed, see
 > [Migrating from 0.1.x to 0.2.0](#migrating-from-01x-to-020).
@@ -284,6 +288,7 @@ getErrorMessage(unknownValue, "Please try again later"); // custom fallback
 | `UnprocessableEntryError` | 422         | PNR cannot be parsed               |
 | `ValidationError`         | -           | Request/response validation failed |
 | `TimeoutError`            | -           | Request exceeded timeout           |
+| `AbortedError`            | -           | Request cancelled by the caller    |
 | `NetworkError`            | -           | Network connectivity issue         |
 | `PnrError`                | any         | Base class for all SDK errors      |
 
@@ -310,7 +315,7 @@ new PnrClient(options: PnrClientOptions)
 
 #### Methods
 
-##### `fetchPnr(pnr: string): Promise<Result<PnrResponse, PnrError>>`
+##### `fetchPnr(pnr: string, options?: FetchPnrOptions): Promise<Result<PnrResponse, PnrError>>`
 
 Fetches and parses a PNR string. **Never throws**: returns `{ data }` on success
 or `{ err }` with a typed `PnrError` subclass on failure.
@@ -318,6 +323,8 @@ or `{ err }` with a typed `PnrError` subclass on failure.
 **Parameters:**
 
 - `pnr` - The raw PNR string to parse
+- `options.signal` - Optional `AbortSignal` to cancel the request (see
+  [Cancelling requests](#cancelling-requests))
 
 **Returns:** `Promise<Result<PnrResponse, PnrError>>`
 
@@ -339,8 +346,38 @@ render(data.data.flights); // data: PnrResponse
 - `NoPnrProvidedError` - If no PNR is provided
 - `UnprocessableEntryError` - If the PNR cannot be processed
 - `TimeoutError` - If the request times out
+- `AbortedError` - If `options.signal` is aborted
 - `NetworkError` - If a network error occurs
 - `PnrError` - For any other HTTP error status
+
+#### Cancelling requests
+
+Pass an `AbortSignal` to cancel a request that is no longer needed, e.g. when
+the user submits another PNR or the component unmounts. The client `timeout`
+still applies. A cancelled request returns an `AbortedError` (code `ABORTED`),
+never a `TimeoutError`, so you can ignore it instead of showing an error.
+
+```typescript
+import { AbortedError, getErrorMessage } from "pnr-expert-sdk";
+
+let controller: AbortController | undefined;
+
+async function convert(pnr: string) {
+  controller?.abort(); // drop the previous, now stale, request
+  controller = new AbortController();
+
+  const { err, data } = await client.fetchPnr(pnr, {
+    signal: controller.signal,
+  });
+
+  if (err instanceof AbortedError) return; // superseded: nothing to show
+  if (err) return showError(getErrorMessage(err));
+  render(data.data.flights);
+}
+```
+
+> Cancelling stops waiting for the response, it does not undo the request: if
+> it already reached the API, it may still count against your quota.
 
 ### `tryCatch(input): Promise<Result<T, E>>`
 
@@ -464,11 +501,6 @@ timestamps. A response with a different format makes `fetchPnr` return a
   `timezone`. Do not format `new Date(time)` in the viewer's timezone.
 - **Error messages**: use `getErrorMessage(err)` for a readable string and
   `getError(err).code` to map errors to localized texts.
-
-## Requirements
-
-- Node.js >= 18 (for native `fetch` support)
-- TypeScript >= 5.0 (recommended)
 
 ## License
 

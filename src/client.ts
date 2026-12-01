@@ -4,7 +4,11 @@ import { toHttpError } from "./http/http-error.js";
 import { postJson } from "./http/transport.js";
 import { type Result, tryCatch } from "./result.js";
 import { PnrRequestSchema, PnrResponseSchema } from "./schemas.js";
-import type { PnrClientOptions, PnrResponse } from "./types.js";
+import type {
+	FetchPnrOptions,
+	PnrClientOptions,
+	PnrResponse,
+} from "./types.js";
 import { parseOrThrow } from "./validation.js";
 
 /**
@@ -44,9 +48,11 @@ export class PnrClient {
 	 * Possible `err` types: `ValidationError` (invalid PNR or API response),
 	 * `UnauthorizedError`, `RequestLimitError`, `InvalidJsonError`,
 	 * `NoPnrProvidedError`, `UnprocessableEntryError`, `TimeoutError`,
-	 * `NetworkError`, or `PnrError` for other HTTP statuses.
+	 * `AbortedError` (`options.signal` aborted), `NetworkError`, or `PnrError`
+	 * for other HTTP statuses.
 	 *
 	 * @param pnr - The raw PNR string to parse
+	 * @param options - Per-request options, e.g. an `AbortSignal` to cancel it
 	 *
 	 * @example
 	 * ```ts
@@ -56,13 +62,19 @@ export class PnrClient {
 	 * render(data.data.flights); // data: PnrResponse
 	 * ```
 	 */
-	fetchPnr(pnr: string): Promise<Result<PnrResponse, PnrError>> {
+	fetchPnr(
+		pnr: string,
+		options: FetchPnrOptions = {},
+	): Promise<Result<PnrResponse, PnrError>> {
 		// Every step below throws only PnrError subclasses.
-		return tryCatch<PnrResponse, PnrError>(() => this.requestPnr(pnr));
+		return tryCatch<PnrResponse, PnrError>(() => this.requestPnr(pnr, options));
 	}
 
 	/** Validate the request → send it → map HTTP errors → validate the response. */
-	private async requestPnr(pnr: string): Promise<PnrResponse> {
+	private async requestPnr(
+		pnr: string,
+		{ signal }: FetchPnrOptions,
+	): Promise<PnrResponse> {
 		const request = parseOrThrow(
 			PnrRequestSchema,
 			{ pnr },
@@ -71,6 +83,7 @@ export class PnrClient {
 		const response = await postJson(this.endpoint, request, {
 			headers: this.headers,
 			timeout: this.timeout,
+			signal,
 		});
 		if (!response.ok) throw toHttpError(response);
 		return parseOrThrow(
