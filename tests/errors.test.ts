@@ -3,6 +3,7 @@ import {
   getError,
   getErrorMessage,
   InvalidJsonError,
+  isNativeTimeout,
   NetworkError,
   NoPnrProvidedError,
   PnrError,
@@ -292,6 +293,17 @@ describe('Errors', () => {
 
     it('uses a custom fallback', () => {
       expect(getErrorMessage(null, 'Riprova più tardi')).toBe('Riprova più tardi');
+    });
+  });
+
+  describe('isNativeTimeout', () => {
+    it.each(['AbortError', 'TimeoutError'])('is true for a native %s', (name) => {
+      expect(isNativeTimeout(new DOMException('aborted', name))).toBe(true);
+    });
+
+    it('is false for other errors and non-errors', () => {
+      expect(isNativeTimeout(new Error('boom'))).toBe(false);
+      expect(isNativeTimeout({ name: 'AbortError' })).toBe(false);
     });
   });
 });

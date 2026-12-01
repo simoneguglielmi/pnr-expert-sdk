@@ -1,3 +1,9 @@
+import {
+	ERROR_CLASS_MESSAGES,
+	MAX_ERROR_CAUSE_DEPTH,
+	MESSAGES,
+	NATIVE_TIMEOUT_ERROR_NAMES,
+} from "./config.js";
 import type { ErrorCode, ErrorSummary } from "./types.js";
 
 /**
@@ -17,7 +23,7 @@ export class PnrError extends Error {
  * Error thrown when the API returns an unauthorized response (401)
  */
 export class UnauthorizedError extends PnrError {
-	constructor(message = "Unauthorized PE433") {
+	constructor(message: string = ERROR_CLASS_MESSAGES.UNAUTHORIZED) {
 		super(message, 401);
 		this.name = "UnauthorizedError";
 	}
@@ -27,7 +33,7 @@ export class UnauthorizedError extends PnrError {
  * Error thrown when the request limit has been reached (401)
  */
 export class RequestLimitError extends PnrError {
-	constructor(message = "Request Limit Reached") {
+	constructor(message: string = ERROR_CLASS_MESSAGES.REQUEST_LIMIT) {
 		super(message, 401);
 		this.name = "RequestLimitError";
 	}
@@ -37,9 +43,7 @@ export class RequestLimitError extends PnrError {
  * Error thrown when the request body contains invalid JSON (400)
  */
 export class InvalidJsonError extends PnrError {
-	constructor(
-		message = "Invalid JSON in request body. Make sure your PNR is inside quotes and uses \\n for newlines.",
-	) {
+	constructor(message: string = ERROR_CLASS_MESSAGES.INVALID_JSON) {
 		super(message, 400);
 		this.name = "InvalidJsonError";
 	}
@@ -49,7 +53,7 @@ export class InvalidJsonError extends PnrError {
  * Error thrown when no PNR is provided in the request (422)
  */
 export class NoPnrProvidedError extends PnrError {
-	constructor(message = "No PNR Provided") {
+	constructor(message: string = ERROR_CLASS_MESSAGES.NO_PNR) {
 		super(message, 422);
 		this.name = "NoPnrProvidedError";
 	}
@@ -59,7 +63,7 @@ export class NoPnrProvidedError extends PnrError {
  * Error thrown when the entry is unprocessable (422)
  */
 export class UnprocessableEntryError extends PnrError {
-	constructor(message = "Unprocessable Entry PE398") {
+	constructor(message: string = ERROR_CLASS_MESSAGES.UNPROCESSABLE) {
 		super(message, 422);
 		this.name = "UnprocessableEntryError";
 	}
@@ -82,7 +86,7 @@ export class ValidationError extends PnrError {
  * Error thrown when the request times out
  */
 export class TimeoutError extends PnrError {
-	constructor(message = "Request timed out") {
+	constructor(message: string = ERROR_CLASS_MESSAGES.TIMEOUT) {
 		super(message);
 		this.name = "TimeoutError";
 	}
@@ -98,9 +102,6 @@ export class NetworkError extends PnrError {
 	}
 }
 
-const DEFAULT_ERROR_MESSAGE = "Unexpected error";
-const MAX_CAUSE_DEPTH = 5;
-
 /** Returns the trimmed string, or `undefined` when it is not a non-empty string. */
 function nonEmpty(value: unknown): string | undefined {
 	if (typeof value !== "string") return undefined;
@@ -110,11 +111,15 @@ function nonEmpty(value: unknown): string | undefined {
 /**
  * Reads a message from a thrown value: a string, an object with `message`
  * (Error, valibot issue) or with `error` (PNR Expert API error body). When the
- * message is empty, follows `cause` up to {@link MAX_CAUSE_DEPTH} levels.
+ * message is empty, follows `cause` up to {@link MAX_ERROR_CAUSE_DEPTH} levels.
  */
 function readMessage(value: unknown, depth = 0): string | undefined {
 	if (typeof value === "string") return nonEmpty(value);
-	if (typeof value !== "object" || value === null || depth > MAX_CAUSE_DEPTH) {
+	if (
+		typeof value !== "object" ||
+		value === null ||
+		depth > MAX_ERROR_CAUSE_DEPTH
+	) {
 		return undefined;
 	}
 
@@ -150,7 +155,7 @@ function withIssues(message: string, issues: readonly unknown[]): string {
  */
 export function getErrorMessage(
 	error: unknown,
-	fallback: string = DEFAULT_ERROR_MESSAGE,
+	fallback: string = MESSAGES.UNEXPECTED_ERROR,
 ): string {
 	const message = readMessage(error) ?? fallback;
 	return error instanceof ValidationError
@@ -174,8 +179,10 @@ const SDK_ERROR_RULES: readonly ErrorRule[] = [
 	[PnrError, "API_ERROR", "API error"],
 ];
 
-/** Native error names raised by aborted or timed-out fetch requests. */
-const NATIVE_TIMEOUT_NAMES = new Set(["AbortError", "TimeoutError"]);
+/** True for the native errors raised when a fetch is aborted or times out (e.g. `AbortSignal.timeout`). */
+export function isNativeTimeout(error: unknown): error is Error {
+	return error instanceof Error && NATIVE_TIMEOUT_ERROR_NAMES.has(error.name);
+}
 
 function classify(error: unknown): Pick<ErrorSummary, "code" | "title"> {
 	const rule = SDK_ERROR_RULES.find(
@@ -185,12 +192,12 @@ function classify(error: unknown): Pick<ErrorSummary, "code" | "title"> {
 		const [, code, title] = rule;
 		return { code, title };
 	}
-	if (!(error instanceof Error)) {
-		return { code: "UNKNOWN", title: "Unknown error" };
+	if (isNativeTimeout(error)) {
+		return { code: "TIMEOUT", title: "Request timed out" };
 	}
-	return NATIVE_TIMEOUT_NAMES.has(error.name)
-		? { code: "TIMEOUT", title: "Request timed out" }
-		: { code: "UNEXPECTED", title: "Unexpected error" };
+	return error instanceof Error
+		? { code: "UNEXPECTED", title: "Unexpected error" }
+		: { code: "UNKNOWN", title: "Unknown error" };
 }
 
 /**
