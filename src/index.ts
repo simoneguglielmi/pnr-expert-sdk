@@ -9,6 +9,7 @@ export {
 	getErrorMessage,
 	InvalidJsonError,
 	NetworkError,
+	NoFlightsError,
 	NoPnrProvidedError,
 	PnrError,
 	RequestLimitError,

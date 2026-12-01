@@ -101,8 +101,8 @@ describe("date/time handling", () => {
 
 		it("relying on dayOffset hides the arrival date for these flights", () => {
 			// This is exactly the reported symptom: no "4 giu" / "15 giu" shown.
-			expect(nh208.arrivingAt.dayOffset > 0).toBe(false);
-			expect(nh207.arrivingAt.dayOffset > 0).toBe(false);
+			expect(nh208.arrivingAt.dayOffset).toBe(0);
+			expect(nh207.arrivingAt.dayOffset).toBe(0);
 			// ...while the arrival date is actually the next day.
 			expect(getArrivalDayOffset(nh208)).toBe(1);
 			expect(getArrivalDayOffset(nh207)).toBe(1);

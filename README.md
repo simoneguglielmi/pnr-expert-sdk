@@ -77,6 +77,18 @@ interface PnrResponse {
 }
 ```
 
+### Missing data (`null`)
+
+The API sends `null` for data a PNR does not contain, e.g. no ticket number
+before ticketing or no seat assigned. The SDK accepts it instead of failing:
+
+- lists (`flights`, `passengers`, `seatNumbers`) are always arrays, `[]` when empty
+- descriptive fields are typed `T | null` (see the interfaces below)
+- the fields needed to show a flight are always present: `flightNumber`,
+  `iataCode`, `airlineName`, airport `airportCode`, `time` and `timezone`, and
+  the passenger `name`. If the API omits one of them, `fetchPnr` returns a
+  `ValidationError`
+
 ### Flight Object
 
 Each flight contains comprehensive information:
@@ -85,21 +97,21 @@ Each flight contains comprehensive information:
 interface Flight {
   departingFrom: Location; // Departure airport details
   arrivingAt: ArrivalLocation; // Arrival airport details
-  aircraftType: AircraftType; // Aircraft model and code
-  distance: Distance; // Distance in miles and km
-  flightDuration: FlightDuration;
-  status: Status; // Booking status (e.g., SS = Seat Sold)
-  operatedBy: OperatedBy; // Codeshare information
+  aircraftType: AircraftType | null; // Aircraft model and code
+  distance: Distance | null; // Distance in miles and km
+  flightDuration: FlightDuration | null;
+  status: Status | null; // Booking status (e.g., SS = Seat Sold)
+  operatedBy: OperatedBy | null; // Codeshare information
   techStop: string | null;
-  airlineLocator: string; // Airline booking reference
-  carbonEmissions: number; // CO₂ emissions in metric tons
-  paxNo: number; // Number of passengers
-  bookingClass: string; // Booking class code (Y, J, F, etc.)
+  airlineLocator: string | null; // Airline booking reference
+  carbonEmissions: number | null; // CO₂ emissions in metric tons
+  paxNo: number | null; // Number of passengers
+  bookingClass: string | null; // Booking class code (Y, J, F, etc.)
   flightNumber: string;
-  airlineLogo: string; // URL to airline logo
+  airlineLogo: string | null; // URL to airline logo
   iataCode: string;
   airlineName: string;
-  cabin: string; // Economy, Business, First
+  cabin: string | null; // Economy, Business, First
   transitTime: TransitTime | null; // Time between connecting flights
 }
 
@@ -113,22 +125,22 @@ interface TransitTime {
 
 ```typescript
 interface Location {
-  id: number;
-  airportName: string;
-  cityName: string;
-  countryName: string;
+  id: number | null;
+  airportName: string | null;
+  cityName: string | null;
+  countryName: string | null;
   airportCode: string; // IATA code
-  latitude: string;
-  longitude: string;
+  latitude: string | null;
+  longitude: string | null;
   timezone: string; // IANA timezone (e.g., "America/Los_Angeles")
-  type: string;
+  type: string | null;
   multi_terminal: string | null;
   time: string; // ISO 8601 datetime in the airport's local time, with offset
   terminal: string | null; // Terminal information
 }
 
 interface ArrivalLocation extends Location {
-  dayOffset: number; // As reported by the API — may be wrong, see getArrivalDayOffset
+  dayOffset: number | null; // As reported by the API — may be wrong, see getArrivalDayOffset
 }
 ```
 
@@ -145,10 +157,10 @@ interface ArrivalLocation extends Location {
 ```typescript
 interface Passenger {
   name: string; // Format: LASTNAME/FIRSTNAMEMR
-  type: string; // ADT (Adult), CHD (Child), INF (Infant)
+  type: string | null; // ADT (Adult), CHD (Child), INF (Infant)
   dob: string | null;
-  ticketNo: string;
-  seatNumbers: Seat[];
+  ticketNo: string | null; // null until the ticket is issued
+  seatNumbers: Seat[]; // [] when no seat is assigned
 }
 
 interface Seat {
@@ -257,8 +269,8 @@ if (err instanceof RequestLimitError) {
 | `issues`  | `unknown[]?`| valibot issues, only for `ValidationError`                           |
 
 Codes: `VALIDATION`, `UNAUTHORIZED`, `RATE_LIMIT`, `INVALID_JSON`, `NO_PNR`,
-`UNPROCESSABLE`, `TIMEOUT`, `ABORTED`, `NETWORK`, `API_ERROR`, `UNEXPECTED`,
-`UNKNOWN`.
+`UNPROCESSABLE`, `TIMEOUT`, `ABORTED`, `NO_FLIGHTS`, `NETWORK`, `API_ERROR`,
+`UNEXPECTED`, `UNKNOWN`.
 
 > Upgrading from 0.1.x? `details` has been removed, see
 > [Migrating from 0.1.x to 0.2.0](#migrating-from-01x-to-020).
@@ -289,6 +301,7 @@ getErrorMessage(unknownValue, "Please try again later"); // custom fallback
 | `ValidationError`         | -           | Request/response validation failed |
 | `TimeoutError`            | -           | Request exceeded timeout           |
 | `AbortedError`            | -           | Request cancelled by the caller    |
+| `NoFlightsError`          | -           | API recognized no flight in the PNR |
 | `NetworkError`            | -           | Network connectivity issue         |
 | `PnrError`                | any         | Base class for all SDK errors      |
 
@@ -347,6 +360,8 @@ render(data.data.flights); // data: PnrResponse
 - `UnprocessableEntryError` - If the PNR cannot be processed
 - `TimeoutError` - If the request times out
 - `AbortedError` - If `options.signal` is aborted
+- `NoFlightsError` - If the API answers but recognizes no flight (e.g. the
+  segments were pasted on a single line or with other text around them)
 - `NetworkError` - If a network error occurs
 - `PnrError` - For any other HTTP error status
 

@@ -45,6 +45,7 @@ export const ERROR_CLASS_MESSAGES = {
 	UNPROCESSABLE: "Unprocessable Entry PE398",
 	TIMEOUT: "Request timed out",
 	ABORTED: "Request aborted",
+	NO_FLIGHTS: "No flights found in the PNR",
 } as const;
 
 /** Messages raised by the SDK itself and fallbacks for unreadable errors. */

@@ -71,6 +71,7 @@ export type ErrorCode =
 	| "UNPROCESSABLE"
 	| "TIMEOUT"
 	| "ABORTED"
+	| "NO_FLIGHTS"
 	| "NETWORK"
 	| "API_ERROR"
 	| "UNEXPECTED"

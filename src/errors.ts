@@ -93,6 +93,17 @@ export class TimeoutError extends PnrError {
 }
 
 /**
+ * Error thrown when the API answers successfully but recognizes no flight in
+ * the PNR, e.g. segments pasted on a single line or surrounded by other text
+ */
+export class NoFlightsError extends PnrError {
+	constructor(message: string = ERROR_CLASS_MESSAGES.NO_FLIGHTS) {
+		super(message);
+		this.name = "NoFlightsError";
+	}
+}
+
+/**
  * Error thrown when the caller aborts the request through its `signal`
  */
 export class AbortedError extends PnrError {
@@ -186,6 +197,7 @@ const SDK_ERROR_RULES: readonly ErrorRule[] = [
 	[UnprocessableEntryError, "UNPROCESSABLE", "Cannot process PNR"],
 	[TimeoutError, "TIMEOUT", "Request timed out"],
 	[AbortedError, "ABORTED", "Request aborted"],
+	[NoFlightsError, "NO_FLIGHTS", "No flights found"],
 	[NetworkError, "NETWORK", "Network error"],
 	[PnrError, "API_ERROR", "API error"],
 ];
