@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+	AbortedError,
 	getError,
 	getErrorMessage,
 	InvalidJsonError,
@@ -178,6 +179,17 @@ describe("Errors", () => {
 		});
 	});
 
+	describe("AbortedError", () => {
+		it("has a default message, a name and no status", () => {
+			const error = new AbortedError();
+
+			expect(error).toBeInstanceOf(PnrError);
+			expect(error.name).toBe("AbortedError");
+			expect(error.message).toBe("Request aborted");
+			expect(error.statusCode).toBeUndefined();
+		});
+	});
+
 	describe("getError (typed summary)", () => {
 		it.each([
 			[
@@ -197,6 +209,7 @@ describe("Errors", () => {
 				422,
 			],
 			[new TimeoutError(), "TIMEOUT", "Request timed out", undefined],
+			[new AbortedError(), "ABORTED", "Request aborted", undefined],
 			[new NetworkError("offline"), "NETWORK", "Network error", undefined],
 			[new PnrError("Bad gateway", 502), "API_ERROR", "API error", 502],
 		] as const)("maps %o to code %s", (error, code, title, status) => {

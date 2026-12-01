@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { PnrClient } from "../src/client.js";
 import {
+	AbortedError,
 	InvalidJsonError,
 	NetworkError,
 	NoPnrProvidedError,
@@ -10,7 +11,7 @@ import {
 	UnprocessableEntryError,
 	ValidationError,
 } from "../src/errors.js";
-import { mockFetchJson } from "./mocks/http.js";
+import { mockFetchJson, mockFetchPending } from "./mocks/http.js";
 import { mockSuccessResponse, samplePnr } from "./mocks/pnr.js";
 
 describe("PnrClient", () => {
@@ -169,6 +170,29 @@ describe("PnrClient", () => {
 			expect((await client.fetchPnr(samplePnr)).err).toBeInstanceOf(
 				TimeoutError,
 			);
+		});
+
+		it("should return AbortedError as err when the caller aborts", async () => {
+			mockFetchPending();
+			const controller = new AbortController();
+			const client = new PnrClient({ token: "test-token" });
+
+			const request = client.fetchPnr(samplePnr, { signal: controller.signal });
+			controller.abort();
+
+			expect((await request).err).toBeInstanceOf(AbortedError);
+		});
+
+		it("should pass the caller signal to fetch", async () => {
+			const fetchSpy = mockFetchJson(mockSuccessResponse);
+			const controller = new AbortController();
+			const client = new PnrClient({ token: "test-token" });
+
+			await client.fetchPnr(samplePnr, { signal: controller.signal });
+			const sentSignal = fetchSpy.mock.lastCall?.[1]?.signal;
+			controller.abort();
+
+			expect(sentSignal?.aborted).toBe(true);
 		});
 
 		it("should return NetworkError as err for network failures", async () => {

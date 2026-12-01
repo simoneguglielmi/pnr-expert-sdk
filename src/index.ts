@@ -4,6 +4,7 @@ export { PnrClient } from "./client.js";
 export { type FlightTimes, getArrivalDayOffset } from "./dates.js";
 // Errors
 export {
+	AbortedError,
 	getError,
 	getErrorMessage,
 	InvalidJsonError,
@@ -31,6 +32,7 @@ export type {
 	Distance,
 	ErrorCode,
 	ErrorSummary,
+	FetchPnrOptions,
 	Flight,
 	FlightDuration,
 	Location,

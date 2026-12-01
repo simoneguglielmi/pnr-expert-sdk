@@ -93,6 +93,16 @@ export class TimeoutError extends PnrError {
 }
 
 /**
+ * Error thrown when the caller aborts the request through its `signal`
+ */
+export class AbortedError extends PnrError {
+	constructor(message: string = ERROR_CLASS_MESSAGES.ABORTED) {
+		super(message);
+		this.name = "AbortedError";
+	}
+}
+
+/**
  * Error thrown for network-related issues
  */
 export class NetworkError extends PnrError {
@@ -175,6 +185,7 @@ const SDK_ERROR_RULES: readonly ErrorRule[] = [
 	[NoPnrProvidedError, "NO_PNR", "No PNR provided"],
 	[UnprocessableEntryError, "UNPROCESSABLE", "Cannot process PNR"],
 	[TimeoutError, "TIMEOUT", "Request timed out"],
+	[AbortedError, "ABORTED", "Request aborted"],
 	[NetworkError, "NETWORK", "Network error"],
 	[PnrError, "API_ERROR", "API error"],
 ];
