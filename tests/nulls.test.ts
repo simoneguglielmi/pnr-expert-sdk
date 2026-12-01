@@ -88,21 +88,35 @@ describe("null values from the API", () => {
 
 		expect(flight.cabin).toBeNull();
 		expect(flight.departingFrom.cityName).toBeNull();
-		expect(flight.flightNumber).toBe(mockSuccessResponse.data.flights[0].flightNumber);
+		expect(flight.flightNumber).toBe(
+			mockSuccessResponse.data.flights[0].flightNumber,
+		);
 	});
 
 	it.each([
 		["flightNumber", (f: Record<string, any>) => (f.flightNumber = null)],
 		["iataCode", (f: Record<string, any>) => (f.iataCode = null)],
 		["airlineName", (f: Record<string, any>) => (f.airlineName = null)],
-		["departure airportCode", (f: Record<string, any>) => (f.departingFrom.airportCode = null)],
-		["departure time", (f: Record<string, any>) => (f.departingFrom.time = null)],
-		["arrival timezone", (f: Record<string, any>) => (f.arrivingAt.timezone = null)],
-	])("still rejects a null %s, needed to show the flight", (_field, nullify) => {
-		const body = apiResponse(({ data }) => nullify(data.flights[0]));
+		[
+			"departure airportCode",
+			(f: Record<string, any>) => (f.departingFrom.airportCode = null),
+		],
+		[
+			"departure time",
+			(f: Record<string, any>) => (f.departingFrom.time = null),
+		],
+		[
+			"arrival timezone",
+			(f: Record<string, any>) => (f.arrivingAt.timezone = null),
+		],
+	])(
+		"still rejects a null %s, needed to show the flight",
+		(_field, nullify) => {
+			const body = apiResponse(({ data }) => nullify(data.flights[0]));
 
-		expect(v.safeParse(PnrResponseSchema, body).success).toBe(false);
-	});
+			expect(v.safeParse(PnrResponseSchema, body).success).toBe(false);
+		},
+	);
 
 	it("still rejects a null passenger name", () => {
 		const body = apiResponse(({ data }) => {
@@ -143,6 +157,8 @@ describe("PNR without flights", () => {
 		});
 		const client = new PnrClient({ token: "test-token" });
 
-		expect((await client.fetchPnr(samplePnr)).err).toBeInstanceOf(NoFlightsError);
+		expect((await client.fetchPnr(samplePnr)).err).toBeInstanceOf(
+			NoFlightsError,
+		);
 	});
 });
