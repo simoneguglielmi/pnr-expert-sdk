@@ -36,6 +36,39 @@ describe("normalizePnr", () => {
 		expect(normalizePnr(segment)).toBe(segment);
 	});
 
+	describe("segment variants (invented segments)", () => {
+		it.each([
+			[
+				"padded flight numbers (Galileo)",
+				" 1. ZZ  117 Y  15DEC AAABBB HK1 2. ZZ  118 Y  20DEC BBBAAA HK1",
+				" 1. ZZ  117 Y  15DEC AAABBB HK1\n2. ZZ  118 Y  20DEC BBBAAA HK1",
+			],
+			[
+				"padded flight numbers (Sabre)",
+				"1 ZZ  16Y 10JUN 4 AAABBB HK1 /E 2 ZZ  17Y 12JUN 6 BBBAAA HK1 /E",
+				"1 ZZ  16Y 10JUN 4 AAABBB HK1 /E\n2 ZZ  17Y 12JUN 6 BBBAAA HK1 /E",
+			],
+			[
+				"operational suffix on the flight number",
+				"1 ZZ 2490AY 05JUN 6 AAABBB HK1 2 ZZ 2491AY 07JUN 1 BBBAAA HK1",
+				"1 ZZ 2490AY 05JUN 6 AAABBB HK1\n2 ZZ 2491AY 07JUN 1 BBBAAA HK1",
+			],
+			[
+				"numbered ARNK segment",
+				"1 ZZ 100Y 15JUN 1 AAABBB HK1 2 ARNK 3 ZZ 200Y 20JUN 6 CCCDDD HK1",
+				"1 ZZ 100Y 15JUN 1 AAABBB HK1\n2 ARNK\n3 ZZ 200Y 20JUN 6 CCCDDD HK1",
+			],
+		])("splits %s", (_variant, input, expected) => {
+			expect(normalizePnr(input)).toBe(expected);
+		});
+
+		it("does not split on ARNK inside free text", () => {
+			const remark = "REMARK ARNK BETWEEN SEGMENTS";
+
+			expect(normalizePnr(remark)).toBe(remark);
+		});
+	});
+
 	it("moves segments out of surrounding text", () => {
 		const input = `Incolla nel decodificatore PNR la riga Sabre ${NH208}.\nAggiungi la riga Sabre ${NH207}.`;
 
