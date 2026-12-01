@@ -27,8 +27,9 @@ const DEFAULT_TIMEOUT = 30000;
  * @example
  * ```ts
  * const client = new PnrClient({ token: 'your-api-token' });
- * const result = await client.fetchPnr('RP/LON1A2345...');
- * console.log(result.flights);
+ * const { err, data } = await client.fetchPnr('RP/LON1A2345...');
+ * if (err) return console.error(getErrorMessage(err));
+ * console.log(data.data.flights);
  * ```
  */
 export class PnrClient {
@@ -46,20 +47,32 @@ export class PnrClient {
 	}
 
 	/**
-	 * Fetch and parse a PNR string
+	 * Fetches and parses a PNR string. Never throws: returns `{ data }` on
+	 * success or `{ err }` with a typed {@link PnrError} subclass on failure.
+	 * `err` and `data` are mutually exclusive, so checking `err` narrows `data`.
+	 *
+	 * Possible `err` types: `ValidationError` (invalid PNR or API response),
+	 * `UnauthorizedError`, `RequestLimitError`, `InvalidJsonError`,
+	 * `NoPnrProvidedError`, `UnprocessableEntryError`, `TimeoutError`,
+	 * `NetworkError`, or `PnrError` for other HTTP statuses.
 	 *
 	 * @param pnr - The raw PNR string to parse
-	 * @returns Parsed PNR response with flights and passengers
-	 * @throws {ValidationError} If the PNR string is invalid
-	 * @throws {UnauthorizedError} If the token is invalid or missing
-	 * @throws {RequestLimitError} If the API quota has been exceeded
-	 * @throws {InvalidJsonError} If the request body is malformed
-	 * @throws {NoPnrProvidedError} If no PNR is provided
-	 * @throws {UnprocessableEntryError} If the PNR cannot be processed
-	 * @throws {TimeoutError} If the request times out
-	 * @throws {NetworkError} If a network error occurs
+	 *
+	 * @example
+	 * ```ts
+	 * const { err, data } = await client.fetchPnr(pnr);
+	 * if (err instanceof RequestLimitError) return showQuotaBanner();
+	 * if (err) return showError(getErrorMessage(err));
+	 * render(data.data.flights); // data: PnrResponse
+	 * ```
 	 */
-	async fetchPnr(pnr: string): Promise<PnrResponse> {
+	fetchPnr(pnr: string): Promise<Result<PnrResponse, PnrError>> {
+		// requestPnr converts every failure into a PnrError subclass.
+		return tryCatch<PnrResponse, PnrError>(() => this.requestPnr(pnr));
+	}
+
+	/** Performs the request; throws a {@link PnrError} subclass on failure. */
+	private async requestPnr(pnr: string): Promise<PnrResponse> {
 		// Validate request
 		const parseResult = v.safeParse(PnrRequestSchema, { pnr });
 		if (!parseResult.success) {
@@ -115,23 +128,6 @@ export class PnrClient {
 
 			throw new NetworkError("Unknown error occurred");
 		}
-	}
-
-	/**
-	 * Same as {@link PnrClient.fetchPnr}, but never throws: returns
-	 * `{ data }` on success or `{ err }` with the typed SDK error on failure.
-	 *
-	 * @example
-	 * ```ts
-	 * const { err, data } = await client.safeFetchPnr(pnr);
-	 * if (err instanceof RequestLimitError) return showQuotaBanner();
-	 * if (err) return showError(err.message);
-	 * render(data.data.flights);
-	 * ```
-	 */
-	safeFetchPnr(pnr: string): Promise<Result<PnrResponse, PnrError>> {
-		// fetchPnr converts every failure into a PnrError subclass.
-		return tryCatch<PnrResponse, PnrError>(() => this.fetchPnr(pnr));
 	}
 
 	private handleErrorResponse(status: number, data: unknown): never {

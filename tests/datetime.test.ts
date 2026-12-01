@@ -21,6 +21,14 @@ function mockApi() {
 	} as Response);
 }
 
+async function fetchNhFlights() {
+	const { err, data } = await new PnrClient({ token: "t" }).fetchPnr(
+		nhOvernightPnr,
+	);
+	if (err) throw err;
+	return data.data.flights;
+}
+
 /** Wall-clock date and time at the airport, read straight from the ISO string. */
 function localParts(iso: string) {
 	return { date: iso.slice(0, 10), time: iso.slice(11, 16) };
@@ -38,12 +46,10 @@ describe("date/time handling", () => {
 				process.env.TZ = tz;
 				mockApi();
 
-				const result = await new PnrClient({ token: "t" }).fetchPnr(
-					nhOvernightPnr,
-				);
+				const flights = await fetchNhFlights();
 
 				const apiFlights = nhOvernightResponse.data.flights;
-				result.data.flights.forEach((flight, i) => {
+				flights.forEach((flight, i) => {
 					expect(flight.departingFrom.time).toBe(
 						apiFlights[i].departingFrom.time,
 					);
@@ -61,11 +67,9 @@ describe("date/time handling", () => {
 		it("passes dayOffset through unchanged (API sends 0 for these flights)", async () => {
 			mockApi();
 
-			const result = await new PnrClient({ token: "t" }).fetchPnr(
-				nhOvernightPnr,
-			);
+			const flights = await fetchNhFlights();
 
-			expect(result.data.flights.map((f) => f.arrivingAt.dayOffset)).toEqual([
+			expect(flights.map((f) => f.arrivingAt.dayOffset)).toEqual([
 				0, 0,
 			]);
 		});
@@ -73,9 +77,7 @@ describe("date/time handling", () => {
 		it("exposes enough data to show the expected Data/Orari columns", async () => {
 			mockApi();
 
-			const [nh208, nh207] = (
-				await new PnrClient({ token: "t" }).fetchPnr(nhOvernightPnr)
-			).data.flights;
+			const [nh208, nh207] = await fetchNhFlights();
 
 			expect(localParts(nh208.departingFrom.time)).toEqual({
 				date: "2027-06-03",

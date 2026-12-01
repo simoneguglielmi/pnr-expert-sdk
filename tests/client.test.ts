@@ -19,7 +19,7 @@ describe("PnrClient", () => {
 			expect(client).toBeInstanceOf(PnrClient);
 		});
 
-		it("should throw error when token is missing", () => {
+		it("should return error as err when token is missing", () => {
 			expect(() => new PnrClient({ token: "" })).toThrow("Token is required");
 		});
 
@@ -48,8 +48,10 @@ describe("PnrClient", () => {
 			} as Response);
 
 			const client = new PnrClient({ token: "test-token" });
-			const result = await client.fetchPnr(samplePnr);
+			const { err, data: result } = await client.fetchPnr(samplePnr);
 
+			expect(err).toBeUndefined();
+			if (err) return;
 			expect(result.success).toBe(true);
 			expect(result.data.flights).toHaveLength(1);
 			expect(result.data.passengers).toHaveLength(2);
@@ -98,14 +100,14 @@ describe("PnrClient", () => {
 			);
 		});
 
-		it("should throw ValidationError for empty PNR", async () => {
+		it("should return ValidationError as err for empty PNR", async () => {
 			const client = new PnrClient({ token: "test-token" });
 
-			await expect(client.fetchPnr("")).rejects.toThrow(ValidationError);
-			await expect(client.fetchPnr("")).rejects.toThrow("Invalid PNR request");
+			expect((await client.fetchPnr("")).err).toBeInstanceOf(ValidationError);
+			expect((await client.fetchPnr("")).err?.message).toBe("Invalid PNR request");
 		});
 
-		it("should throw UnauthorizedError for 401 response", async () => {
+		it("should return UnauthorizedError as err for 401 response", async () => {
 			vi.spyOn(globalThis, "fetch").mockResolvedValue({
 				ok: false,
 				status: 401,
@@ -114,12 +116,10 @@ describe("PnrClient", () => {
 
 			const client = new PnrClient({ token: "invalid-token" });
 
-			await expect(client.fetchPnr(samplePnr)).rejects.toThrow(
-				UnauthorizedError,
-			);
+			expect((await client.fetchPnr(samplePnr)).err).toBeInstanceOf(UnauthorizedError);
 		});
 
-		it("should throw RequestLimitError when quota exceeded", async () => {
+		it("should return RequestLimitError as err when quota exceeded", async () => {
 			vi.spyOn(globalThis, "fetch").mockResolvedValue({
 				ok: false,
 				status: 401,
@@ -128,12 +128,10 @@ describe("PnrClient", () => {
 
 			const client = new PnrClient({ token: "test-token" });
 
-			await expect(client.fetchPnr(samplePnr)).rejects.toThrow(
-				RequestLimitError,
-			);
+			expect((await client.fetchPnr(samplePnr)).err).toBeInstanceOf(RequestLimitError);
 		});
 
-		it("should throw InvalidJsonError for 400 response", async () => {
+		it("should return InvalidJsonError as err for 400 response", async () => {
 			vi.spyOn(globalThis, "fetch").mockResolvedValue({
 				ok: false,
 				status: 400,
@@ -146,12 +144,10 @@ describe("PnrClient", () => {
 
 			const client = new PnrClient({ token: "test-token" });
 
-			await expect(client.fetchPnr(samplePnr)).rejects.toThrow(
-				InvalidJsonError,
-			);
+			expect((await client.fetchPnr(samplePnr)).err).toBeInstanceOf(InvalidJsonError);
 		});
 
-		it("should throw NoPnrProvidedError for 422 with no PNR message", async () => {
+		it("should return NoPnrProvidedError as err for 422 with no PNR message", async () => {
 			vi.spyOn(globalThis, "fetch").mockResolvedValue({
 				ok: false,
 				status: 422,
@@ -160,12 +156,10 @@ describe("PnrClient", () => {
 
 			const client = new PnrClient({ token: "test-token" });
 
-			await expect(client.fetchPnr(samplePnr)).rejects.toThrow(
-				NoPnrProvidedError,
-			);
+			expect((await client.fetchPnr(samplePnr)).err).toBeInstanceOf(NoPnrProvidedError);
 		});
 
-		it("should throw UnprocessableEntryError for 422 response", async () => {
+		it("should return UnprocessableEntryError as err for 422 response", async () => {
 			vi.spyOn(globalThis, "fetch").mockResolvedValue({
 				ok: false,
 				status: 422,
@@ -174,12 +168,10 @@ describe("PnrClient", () => {
 
 			const client = new PnrClient({ token: "test-token" });
 
-			await expect(client.fetchPnr(samplePnr)).rejects.toThrow(
-				UnprocessableEntryError,
-			);
+			expect((await client.fetchPnr(samplePnr)).err).toBeInstanceOf(UnprocessableEntryError);
 		});
 
-		it("should throw TimeoutError when request times out", async () => {
+		it("should return TimeoutError as err when request times out", async () => {
 			vi.spyOn(globalThis, "fetch").mockImplementation(() => {
 				const error = new Error("Aborted");
 				error.name = "AbortError";
@@ -188,23 +180,21 @@ describe("PnrClient", () => {
 
 			const client = new PnrClient({ token: "test-token", timeout: 100 });
 
-			await expect(client.fetchPnr(samplePnr)).rejects.toThrow(TimeoutError);
+			expect((await client.fetchPnr(samplePnr)).err).toBeInstanceOf(TimeoutError);
 		});
 
-		it("should throw NetworkError for network failures", async () => {
+		it("should return NetworkError as err for network failures", async () => {
 			vi.spyOn(globalThis, "fetch").mockRejectedValue(
 				new Error("Network failure"),
 			);
 
 			const client = new PnrClient({ token: "test-token" });
 
-			await expect(client.fetchPnr(samplePnr)).rejects.toThrow(NetworkError);
-			await expect(client.fetchPnr(samplePnr)).rejects.toThrow(
-				"Network failure",
-			);
+			expect((await client.fetchPnr(samplePnr)).err).toBeInstanceOf(NetworkError);
+			expect((await client.fetchPnr(samplePnr)).err?.message).toBe("Network failure");
 		});
 
-		it("should throw ValidationError for invalid API response format", async () => {
+		it("should return ValidationError as err for invalid API response format", async () => {
 			vi.spyOn(globalThis, "fetch").mockResolvedValue({
 				ok: true,
 				json: () => Promise.resolve({ invalid: "response" }),
@@ -212,10 +202,8 @@ describe("PnrClient", () => {
 
 			const client = new PnrClient({ token: "test-token" });
 
-			await expect(client.fetchPnr(samplePnr)).rejects.toThrow(ValidationError);
-			await expect(client.fetchPnr(samplePnr)).rejects.toThrow(
-				"Invalid API response format",
-			);
+			expect((await client.fetchPnr(samplePnr)).err).toBeInstanceOf(ValidationError);
+			expect((await client.fetchPnr(samplePnr)).err?.message).toBe("Invalid API response format");
 		});
 
 		it("should handle unknown error status codes", async () => {
@@ -227,13 +215,13 @@ describe("PnrClient", () => {
 
 			const client = new PnrClient({ token: "test-token" });
 
-			const error = await client.fetchPnr(samplePnr).catch((e) => e);
-			expect(error.message).toBe("Internal Server Error");
-			expect(error.statusCode).toBe(500);
+			const { err: error } = await client.fetchPnr(samplePnr);
+			expect(error?.message).toBe("Internal Server Error");
+			expect(error?.statusCode).toBe(500);
 		});
 	});
 
-	describe("safeFetchPnr", () => {
+	describe("fetchPnr Result contract", () => {
 		it("returns { data } on success", async () => {
 			vi.spyOn(globalThis, "fetch").mockResolvedValue({
 				ok: true,
@@ -241,13 +229,13 @@ describe("PnrClient", () => {
 			} as Response);
 
 			const client = new PnrClient({ token: "test-token" });
-			const { err, data } = await client.safeFetchPnr(samplePnr);
+			const { err, data } = await client.fetchPnr(samplePnr);
 
 			expect(err).toBeUndefined();
 			expect(data?.data.flights[0].flightNumber).toBe("BA282");
 		});
 
-		it("returns { err } with the typed SDK error instead of throwing", async () => {
+		it("returns { err } with the typed SDK error and never rejects", async () => {
 			vi.spyOn(globalThis, "fetch").mockResolvedValue({
 				ok: false,
 				status: 401,
@@ -255,7 +243,7 @@ describe("PnrClient", () => {
 			} as Response);
 
 			const client = new PnrClient({ token: "invalid-token" });
-			const { err, data } = await client.safeFetchPnr(samplePnr);
+			const { err, data } = await client.fetchPnr(samplePnr);
 
 			expect(data).toBeUndefined();
 			expect(err).toBeInstanceOf(UnauthorizedError);
@@ -264,9 +252,19 @@ describe("PnrClient", () => {
 
 		it("returns { err } for request validation errors", async () => {
 			const client = new PnrClient({ token: "test-token" });
-			const { err } = await client.safeFetchPnr("");
+			const { err } = await client.fetchPnr("");
 
 			expect(err).toBeInstanceOf(ValidationError);
+		});
+
+		it("resolves instead of rejecting on network failures", async () => {
+			vi.spyOn(globalThis, "fetch").mockRejectedValue(new Error("offline"));
+
+			const client = new PnrClient({ token: "test-token" });
+
+			await expect(client.fetchPnr(samplePnr)).resolves.toEqual({
+				err: expect.any(NetworkError),
+			});
 		});
 	});
 });

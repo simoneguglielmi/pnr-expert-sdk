@@ -144,7 +144,7 @@ function withIssues(message: string, issues: readonly unknown[]): string {
  *
  * @example
  * ```ts
- * const { err } = await client.safeFetchPnr(pnr);
+ * const { err } = await client.fetchPnr(pnr);
  * if (err) toast(getErrorMessage(err));
  * ```
  */
@@ -204,7 +204,7 @@ function classify(error: unknown): Pick<ErrorSummary, "code" | "title"> {
  *
  * @example
  * ```ts
- * const { err } = await client.safeFetchPnr(pnr);
+ * const { err } = await client.fetchPnr(pnr);
  * if (err) {
  *   const { code, message } = getError(err);
  *   showDialog(t(`errors.${code}`), message);

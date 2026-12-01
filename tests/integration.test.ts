@@ -27,8 +27,10 @@ describe("PNR Expert SDK Integration Tests", () => {
 3 U2  411 Y 19JUL 7 GLASTN HK1 1555 1715 /DCU2 /E
 4 FR 8719 Y 19JUL 7 STNMXP HK1 2015 2310 /DCFR /E`;
 
-		const response: PnrResponse = await client.fetchPnr(pnrString);
+		const { err, data: response } = await client.fetchPnr(pnrString);
 
+		expect(err).toBeUndefined();
+		if (err) return;
 		expect(response).toBeDefined();
 		expect(typeof response.success).toBe("boolean");
 		expect(response.data).toBeDefined();
@@ -43,7 +45,9 @@ describe("PNR Expert SDK Integration Tests", () => {
 		let flights: PnrResponse["data"]["flights"];
 
 		beforeAll(async () => {
-			flights = (await client.fetchPnr(pnr)).data.flights;
+			const { err, data } = await client.fetchPnr(pnr);
+			if (err) throw err;
+			flights = data.data.flights;
 		}, 60000);
 
 		it("returns airport-local departure/arrival with the arrival date", () => {
