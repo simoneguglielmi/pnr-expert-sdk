@@ -294,7 +294,7 @@ getErrorMessage(unknownValue, "Please try again later"); // custom fallback
 
 | Error Class               | HTTP Status | Description                        |
 | ------------------------- | ----------- | ---------------------------------- |
-| `UnauthorizedError`       | 401         | Invalid or missing Bearer token    |
+| `UnauthorizedError`       | 401 / 422   | Missing (401) or wrong/expired (422) Bearer token |
 | `RequestLimitError`       | 401         | Monthly API quota exceeded         |
 | `InvalidJsonError`        | 400         | Request body is not valid JSON     |
 | `NoPnrProvidedError`      | 422         | PNR field is missing or empty      |

@@ -20,6 +20,16 @@ export const API_ERROR_MARKERS = {
 	NO_PNR: "No PNR",
 } as const;
 
+/**
+ * `jsonwebtoken` error names the API reports in `errorMessage` when the token
+ * is wrong, expired or not yet valid. It answers those with 422 PE398, not 401.
+ */
+export const API_TOKEN_ERROR_NAMES: readonly string[] = [
+	"JsonWebTokenError",
+	"TokenExpiredError",
+	"NotBeforeError",
+];
+
 /** Values of the API `success` string that mean success, compared trimmed and lower-cased. */
 export const API_SUCCESS_VALUES: ReadonlySet<string> = new Set([
 	"true",

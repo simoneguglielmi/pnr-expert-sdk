@@ -163,4 +163,6 @@ export const PnrResponseSchema = v.object({
 // Error Response Schema
 export const PnrErrorResponseSchema = v.object({
 	error: v.string(),
+	// Optional detail, e.g. the serialized jsonwebtoken error for a wrong token
+	errorMessage: v.optional(v.string()),
 });

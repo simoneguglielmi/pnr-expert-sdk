@@ -425,6 +425,14 @@ describe("Schemas", () => {
 			expect(result.success).toBe(true);
 		});
 
+		it("should accept an optional errorMessage detail", () => {
+			const result = v.safeParse(PnrErrorResponseSchema, {
+				error: "Unprocessable Entry PE398",
+				errorMessage: '{"name":"JsonWebTokenError","message":"jwt malformed"}',
+			});
+			expect(result.success).toBe(true);
+		});
+
 		it("should reject missing error field", () => {
 			const result = v.safeParse(PnrErrorResponseSchema, {});
 			expect(result.success).toBe(false);
