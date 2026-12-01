@@ -96,7 +96,9 @@ describe("PnrClient", () => {
 			const client = new PnrClient({ token: "test-token" });
 
 			expect((await client.fetchPnr("")).err).toBeInstanceOf(ValidationError);
-			expect((await client.fetchPnr("")).err?.message).toBe("Invalid PNR request");
+			expect((await client.fetchPnr("")).err?.message).toBe(
+				"Invalid PNR request",
+			);
 		});
 
 		it("should return UnauthorizedError as err for 401 response", async () => {
@@ -104,7 +106,9 @@ describe("PnrClient", () => {
 
 			const client = new PnrClient({ token: "invalid-token" });
 
-			expect((await client.fetchPnr(samplePnr)).err).toBeInstanceOf(UnauthorizedError);
+			expect((await client.fetchPnr(samplePnr)).err).toBeInstanceOf(
+				UnauthorizedError,
+			);
 		});
 
 		it("should return RequestLimitError as err when quota exceeded", async () => {
@@ -112,18 +116,25 @@ describe("PnrClient", () => {
 
 			const client = new PnrClient({ token: "test-token" });
 
-			expect((await client.fetchPnr(samplePnr)).err).toBeInstanceOf(RequestLimitError);
+			expect((await client.fetchPnr(samplePnr)).err).toBeInstanceOf(
+				RequestLimitError,
+			);
 		});
 
 		it("should return InvalidJsonError as err for 400 response", async () => {
-			mockFetchJson({
-						error:
-							"Invalid JSON in request body. Make sure your PNR is inside quotes and uses \\n for newlines.",
-					}, { status: 400 });
+			mockFetchJson(
+				{
+					error:
+						"Invalid JSON in request body. Make sure your PNR is inside quotes and uses \\n for newlines.",
+				},
+				{ status: 400 },
+			);
 
 			const client = new PnrClient({ token: "test-token" });
 
-			expect((await client.fetchPnr(samplePnr)).err).toBeInstanceOf(InvalidJsonError);
+			expect((await client.fetchPnr(samplePnr)).err).toBeInstanceOf(
+				InvalidJsonError,
+			);
 		});
 
 		it("should return NoPnrProvidedError as err for 422 with no PNR message", async () => {
@@ -131,7 +142,9 @@ describe("PnrClient", () => {
 
 			const client = new PnrClient({ token: "test-token" });
 
-			expect((await client.fetchPnr(samplePnr)).err).toBeInstanceOf(NoPnrProvidedError);
+			expect((await client.fetchPnr(samplePnr)).err).toBeInstanceOf(
+				NoPnrProvidedError,
+			);
 		});
 
 		it("should return UnprocessableEntryError as err for 422 response", async () => {
@@ -139,7 +152,9 @@ describe("PnrClient", () => {
 
 			const client = new PnrClient({ token: "test-token" });
 
-			expect((await client.fetchPnr(samplePnr)).err).toBeInstanceOf(UnprocessableEntryError);
+			expect((await client.fetchPnr(samplePnr)).err).toBeInstanceOf(
+				UnprocessableEntryError,
+			);
 		});
 
 		it("should return TimeoutError as err when request times out", async () => {
@@ -151,7 +166,9 @@ describe("PnrClient", () => {
 
 			const client = new PnrClient({ token: "test-token", timeout: 100 });
 
-			expect((await client.fetchPnr(samplePnr)).err).toBeInstanceOf(TimeoutError);
+			expect((await client.fetchPnr(samplePnr)).err).toBeInstanceOf(
+				TimeoutError,
+			);
 		});
 
 		it("should return NetworkError as err for network failures", async () => {
@@ -161,8 +178,12 @@ describe("PnrClient", () => {
 
 			const client = new PnrClient({ token: "test-token" });
 
-			expect((await client.fetchPnr(samplePnr)).err).toBeInstanceOf(NetworkError);
-			expect((await client.fetchPnr(samplePnr)).err?.message).toBe("Network failure");
+			expect((await client.fetchPnr(samplePnr)).err).toBeInstanceOf(
+				NetworkError,
+			);
+			expect((await client.fetchPnr(samplePnr)).err?.message).toBe(
+				"Network failure",
+			);
 		});
 
 		it("should return ValidationError as err for invalid API response format", async () => {
@@ -170,8 +191,12 @@ describe("PnrClient", () => {
 
 			const client = new PnrClient({ token: "test-token" });
 
-			expect((await client.fetchPnr(samplePnr)).err).toBeInstanceOf(ValidationError);
-			expect((await client.fetchPnr(samplePnr)).err?.message).toBe("Invalid API response format");
+			expect((await client.fetchPnr(samplePnr)).err).toBeInstanceOf(
+				ValidationError,
+			);
+			expect((await client.fetchPnr(samplePnr)).err?.message).toBe(
+				"Invalid API response format",
+			);
 		});
 
 		it("should handle unknown error status codes", async () => {
