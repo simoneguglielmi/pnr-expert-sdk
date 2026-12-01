@@ -29,8 +29,6 @@ describe('PNR Expert SDK Integration Tests', () => {
 
     const response: PnrResponse = await client.fetchPnr(pnrString);
 
-    console.dir(response.data, { depth: null });
-
     expect(response).toBeDefined();
     expect(typeof response.success).toBe('boolean');
     expect(response.data).toBeDefined();
