@@ -15,7 +15,7 @@ function apiResponse(edit: (body: Record<string, any>) => void) {
 
 describe("null values from the API", () => {
 	it("accepts null passenger details, as returned for a PNR with a name line", () => {
-		// Shape returned by the real API for `1.1ROSSI/MARIO MR` + two NH segments.
+		// Shape returned by the real API for a PNR with a passenger name line.
 		const body = apiResponse(({ data }) => {
 			data.passengers = [
 				{

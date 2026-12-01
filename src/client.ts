@@ -2,6 +2,7 @@ import { API, MESSAGES } from "./config.js";
 import { NoFlightsError, type PnrError } from "./errors.js";
 import { toHttpError } from "./http/http-error.js";
 import { postJson } from "./http/transport.js";
+import { normalizePnr } from "./normalize.js";
 import { type Result, tryCatch } from "./result.js";
 import { PnrRequestSchema, PnrResponseSchema } from "./schemas.js";
 import type {
@@ -71,14 +72,14 @@ export class PnrClient {
 		return tryCatch<PnrResponse, PnrError>(() => this.requestPnr(pnr, options));
 	}
 
-	/** Validate the request → send it → map HTTP errors → validate the response. */
+	/** Normalize and validate the request → send it → map HTTP errors → validate the response. */
 	private async requestPnr(
 		pnr: string,
-		{ signal }: FetchPnrOptions,
+		{ signal, normalize = true }: FetchPnrOptions,
 	): Promise<PnrResponse> {
 		const request = parseOrThrow(
 			PnrRequestSchema,
-			{ pnr },
+			{ pnr: normalize ? normalizePnr(pnr) : pnr },
 			MESSAGES.INVALID_REQUEST,
 		);
 		const response = await postJson(this.endpoint, request, {

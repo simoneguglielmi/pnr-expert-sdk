@@ -18,6 +18,8 @@ export {
 	UnprocessableEntryError,
 	ValidationError,
 } from "./errors.js";
+// PNR input helpers
+export { normalizePnr } from "./normalize.js";
 // Result helpers
 export {
 	type Failure,
