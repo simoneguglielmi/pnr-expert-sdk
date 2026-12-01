@@ -23,10 +23,16 @@ export const AirportSchema = v.object({
 	multi_terminal: v.nullable(v.string()),
 });
 
+// ISO 8601 datetime in the airport's local time, e.g. 2027-06-03T11:20:00.000+02:00
+export const IsoTimestampSchema = v.pipe(
+	v.string(),
+	v.isoTimestamp("time must be an ISO 8601 timestamp"),
+);
+
 // Departure/Arrival Location Schema
 export const LocationSchema = v.object({
 	...AirportSchema.entries,
-	time: v.string(),
+	time: IsoTimestampSchema,
 	terminal: v.nullable(v.string()),
 });
 
