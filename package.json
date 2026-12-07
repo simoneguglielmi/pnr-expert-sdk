@@ -44,7 +44,7 @@
   },
   "packageManager": "yarn@1.22.22",
   "dependencies": {
-    "valibot": "^1.5.0"
+    "valibot": "^1.6.0"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.9",
