@@ -34,7 +34,8 @@ export const AirportSchema = v.object({
 	longitude: v.nullable(v.string()),
 	timezone: v.string(),
 	type: v.nullable(v.string()),
-	multi_terminal: v.nullable(v.string()),
+	// The API omits the key for some airports: a missing key becomes null
+	multi_terminal: v.nullish(v.string(), null),
 });
 
 // ISO 8601 datetime in the airport's local time, e.g. 2027-06-03T11:20:00.000+02:00
