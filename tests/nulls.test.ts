@@ -127,6 +127,92 @@ describe("null values from the API", () => {
 	});
 });
 
+describe("keys missing from the API", () => {
+	const FLIGHT_KEYS = [
+		"aircraftType",
+		"distance",
+		"flightDuration",
+		"status",
+		"operatedBy",
+		"techStop",
+		"airlineLocator",
+		"carbonEmissions",
+		"paxNo",
+		"bookingClass",
+		"airlineLogo",
+		"cabin",
+		"transitTime",
+	];
+	const LOCATION_KEYS = [
+		"id",
+		"airportName",
+		"cityName",
+		"countryName",
+		"latitude",
+		"longitude",
+		"type",
+		"multi_terminal",
+		"terminal",
+	];
+	const PASSENGER_KEYS = ["type", "dob", "ticketNo"];
+
+	it("parses every missing descriptive field as null", () => {
+		const body = apiResponse(({ data }) => {
+			const [flight] = data.flights;
+			const [passenger] = data.passengers;
+			for (const key of FLIGHT_KEYS) delete flight[key];
+			for (const key of LOCATION_KEYS) {
+				delete flight.departingFrom[key];
+				delete flight.arrivingAt[key];
+			}
+			delete flight.arrivingAt.dayOffset;
+			for (const key of PASSENGER_KEYS) delete passenger[key];
+		});
+
+		const { data } = v.parse(PnrResponseSchema, body);
+		const [flight] = data.flights;
+		const [passenger] = data.passengers;
+
+		for (const key of FLIGHT_KEYS) {
+			expect(flight).toHaveProperty(key, null);
+		}
+		for (const key of LOCATION_KEYS) {
+			expect(flight.departingFrom).toHaveProperty(key, null);
+			expect(flight.arrivingAt).toHaveProperty(key, null);
+		}
+		expect(flight.arrivingAt.dayOffset).toBeNull();
+		for (const key of PASSENGER_KEYS) {
+			expect(passenger).toHaveProperty(key, null);
+		}
+	});
+
+	it("parses missing keys of nested descriptive objects as null", () => {
+		const body = apiResponse(({ data }) => {
+			const [flight] = data.flights;
+			flight.aircraftType = {};
+			flight.operatedBy = {};
+		});
+
+		const { data } = v.parse(PnrResponseSchema, body);
+		const [flight] = data.flights;
+
+		expect(flight.aircraftType).toEqual({ name: null, code: null });
+		expect(flight.operatedBy).toEqual({
+			airlineName: null,
+			iataCode: null,
+			flightNo: null,
+		});
+	});
+
+	it("still rejects a missing flight number, needed to show the flight", () => {
+		const body = apiResponse(({ data }) => {
+			delete data.flights[0].flightNumber;
+		});
+
+		expect(v.safeParse(PnrResponseSchema, body).success).toBe(false);
+	});
+});
+
 describe("PNR without flights", () => {
 	it("returns NoFlightsError when the API recognizes no flight", async () => {
 		// Shape returned by the real API for text it cannot read, e.g. both
