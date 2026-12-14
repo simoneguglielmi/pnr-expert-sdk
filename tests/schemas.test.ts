@@ -64,6 +64,14 @@ describe("Schemas", () => {
 			expect(result.success).toBe(true);
 		});
 
+		it("should default missing multi_terminal to null", () => {
+			const { multi_terminal: _, ...airportWithoutMultiTerminal } =
+				validAirport;
+			const result = v.safeParse(AirportSchema, airportWithoutMultiTerminal);
+			expect(result.success).toBe(true);
+			expect(result.output).toHaveProperty("multi_terminal", null);
+		});
+
 		it("should reject missing required fields", () => {
 			const result = v.safeParse(AirportSchema, { id: 1 });
 			expect(result.success).toBe(false);
