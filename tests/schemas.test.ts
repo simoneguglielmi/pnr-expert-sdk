@@ -152,10 +152,11 @@ describe("Schemas", () => {
 			expect(result.success).toBe(true);
 		});
 
-		it("should reject missing dayOffset", () => {
-			const { dayOffset, ...withoutDayOffset } = validArrivalLocation;
+		it("should default missing dayOffset to null", () => {
+			const { dayOffset: _, ...withoutDayOffset } = validArrivalLocation;
 			const result = v.safeParse(ArrivalLocationSchema, withoutDayOffset);
-			expect(result.success).toBe(false);
+			expect(result.success).toBe(true);
+			expect(result.output).toHaveProperty("dayOffset", null);
 		});
 	});
 
